@@ -76,7 +76,7 @@ RSpec.describe "Playlist editor", :js do
     visit "/draft-playlist"
 
     expect(page).to have_css(".draft-track-list .list-item", count: 2)
-    expect(find_field("playlist-name").value).to eq("Sticky Draft")
+    expect(page).to have_field("playlist-name", with: "Sticky Draft")
   end
 
   it "jumps straight to a show from the date input" do
