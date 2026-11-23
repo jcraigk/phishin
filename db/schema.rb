@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_21_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_19_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -303,12 +303,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_21_120000) do
     t.boolean "exclude_from_stats", default: false
     t.integer "jam_starts_at_second"
     t.integer "likes_count", default: 0
+    t.float "loudness_lufs"
+    t.float "loudness_range_lu"
+    t.float "max_short_term_lufs"
     t.integer "position", null: false
     t.string "set", limit: 255, null: false
     t.integer "show_id"
     t.string "slug", limit: 255, null: false
     t.integer "tags_count", default: 0
     t.string "title", limit: 255, null: false
+    t.float "true_peak_db"
     t.datetime "updated_at", precision: nil, null: false
     t.index ["audio_status"], name: "index_tracks_on_audio_status"
     t.index ["jam_starts_at_second"], name: "index_tracks_on_jam_starts_at_second"

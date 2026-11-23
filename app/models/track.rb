@@ -1,6 +1,7 @@
 class Track < ApplicationRecord
   include TrackApiV1
   include HasAudioStatus
+  include HasLoudness
 
   belongs_to :show, touch: true
   has_many :songs_tracks, dependent: :destroy
@@ -93,6 +94,7 @@ class Track < ApplicationRecord
   def process_mp3_audio
     return if missing_audio?
     save_duration
+    clear_loudness!
     show.save_duration
     apply_id3_tags
     generate_waveform_image
