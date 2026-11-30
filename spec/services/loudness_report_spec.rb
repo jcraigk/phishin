@@ -43,6 +43,10 @@ RSpec.describe LoudnessReport do
       expect(described_class.lossless_gain_db(9.0, -0.5)).to eq(0.0)
     end
 
+    it "never turns a quiet show down when its peak is already over the ceiling" do
+      expect(described_class.lossless_gain_db(3.3, 2.3).to_s).to eq("0.0")
+    end
+
     it "returns positive zero for a cut smaller than one step" do
       expect(described_class.lossless_gain_db(-1.0, -3.0).to_s).to eq("0.0")
     end

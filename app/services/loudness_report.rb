@@ -30,7 +30,7 @@ class LoudnessReport
   end
 
   def self.lossless_gain_db(wanted_gain_db, true_peak_db)
-    gain = wanted_gain_db.positive? ? [ wanted_gain_db, PEAK_CEILING_DB - true_peak_db ].min : wanted_gain_db
+    gain = wanted_gain_db.positive? ? [ wanted_gain_db, PEAK_CEILING_DB - true_peak_db ].min.clamp(0.0..) : wanted_gain_db
     whole_steps_db(gain)
   end
 
