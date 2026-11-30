@@ -47,4 +47,55 @@ RSpec.describe HasLoudness do
       expect(track.reload).to have_attributes(loudness_lufs: nil, true_peak_db: nil)
     end
   end
+
+  describe "#apply_loudness_gain!" do
+    let(:backup_dir) { Rails.root.join("tmp/spec/loudness_backups") }
+    let!(:old_blob) { track.mp3_audio.blob }
+
+    before do
+      FileUtils.rm_rf(backup_dir)
+      allow(WaveformImageService).to receive(:call)
+      allow(Id3TagService).to receive(:call)
+      track.measure_loudness!
+    end
+
+    after { FileUtils.rm_rf(backup_dir) }
+
+    it "attaches a new blob" do
+      track.apply_loudness_gain!(gain_db: 3.0, method: :lossless)
+      expect(track.reload.mp3_audio.blob).not_to eq(old_blob)
+    end
+
+    it "remeasures the new audio" do
+      before_lufs = track.loudness_lufs
+      track.apply_loudness_gain!(gain_db: 3.0, method: :lossless)
+      expect(track.reload.loudness_lufs).to be_within(0.3).of(before_lufs + 3.0)
+    end
+
+    it "keeps the old blob so its URL still serves and stamps it superseded" do
+      track.apply_loudness_gain!(gain_db: 3.0, method: :lossless)
+      expect(old_blob.reload.metadata["superseded_at"]).to be_present
+    end
+
+    it "records the applied gain and method" do
+      track.apply_loudness_gain!(gain_db: -1.5, method: :lossless)
+      expect(track.reload).to have_attributes(loudness_gain_db: -1.5, loudness_gain_method: "lossless")
+    end
+
+    it "moves updated_at forward so API consumers see the change" do
+      track.update_columns(updated_at: 1.year.ago)
+      track.apply_loudness_gain!(gain_db: 3.0, method: :lossless)
+      expect(track.reload.updated_at).to be > 1.minute.ago
+    end
+
+    it "copies the original to the backup directory" do
+      track.apply_loudness_gain!(gain_db: 4.0, method: :limiter, backup_dir:)
+      expect(Dir.glob(backup_dir.join("*_#{old_blob.key}.mp3")).size).to eq(1)
+    end
+
+    it "leaves the track untouched when the gain cannot be applied" do
+      expect { track.apply_loudness_gain!(gain_db: 2.0, method: :lossless) }.to raise_error(LoudnessGain::Error)
+      expect(track.reload.mp3_audio.blob).to eq(old_blob)
+    end
+  end
 end

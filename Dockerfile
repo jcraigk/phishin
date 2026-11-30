@@ -23,6 +23,7 @@ RUN apt-get update -qq && \
       libyaml-dev \
       lame \
       libarchive-tools \
+      mp3gain \
     && apt-get clean
 
 # ffmpeg 8.1 rather than Debian's 7.x. The two differ in ways that change

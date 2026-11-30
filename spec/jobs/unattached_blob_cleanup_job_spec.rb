@@ -27,4 +27,16 @@ RSpec.describe UnattachedBlobCleanupJob do
     expect(purged_ids).not_to include(match(%r{Blob/#{fresh_orphan.id}\z}))
     expect(purged_ids).not_to include(match(%r{Blob/#{attached.id}\z}))
   end
+
+  it "keeps a superseded blob for 48 hours so its old URL keeps serving" do
+    recent = blob("recent", "recent.mp3", age: 2.years.ago)
+    recent.update!(metadata: recent.metadata.merge("superseded_at" => 1.day.ago.iso8601))
+    stale = blob("stale", "stale.mp3", age: 2.years.ago)
+    stale.update!(metadata: stale.metadata.merge("superseded_at" => 3.days.ago.iso8601))
+
+    described_class.new.perform
+
+    expect(purged_ids).not_to include(match(%r{Blob/#{recent.id}\z}))
+    expect(purged_ids).to include(match(%r{Blob/#{stale.id}\z}))
+  end
 end

@@ -12,6 +12,19 @@ module LoudnessTask
   def self.fmt(value, width = 6)
     value.nil? ? "-".rjust(width) : format("%#{width}.1f", value)
   end
+
+  def self.adjustments
+    show_ids = filtered? ? shows.pluck(:id) : nil
+    plan = LoudnessPlan.call(LoudnessReport.call(show_ids:))
+    excluded = ENV["EXCLUDE"].to_s.split(",").map(&:strip)
+    plan = plan.reject { excluded.include?(it.date.to_s) }
+    plan = plan.select { it.method.to_s == ENV["METHOD"] } if ENV["METHOD"].present?
+    ENV["LIMIT"].present? ? plan.first(ENV["LIMIT"].to_i) : plan
+  end
+
+  def self.tracks_for(adjustment)
+    Track.with_audio.where(show_id: adjustment.show_id).includes(:show, mp3_audio_attachment: :blob).order(:position)
+  end
 end
 
 namespace :loudness do
@@ -54,6 +67,108 @@ namespace :loudness do
     workers.each(&:join)
 
     puts "Done: #{total - failures.size} measured, #{failures.size} failed"
+    failures.each { puts "  #{it}" }
+  end
+
+  desc "Plan loudness fixes as a dated schedule CSV (START_DATE= CSV=path DAILY_GB=20 DATES= START= END= " \
+       "EXCLUDE= METHOD= LIMIT=)"
+  task schedule: :environment do
+    abort "START_DATE is required (first batch day, Pacific time)" if ENV["START_DATE"].blank?
+    abort "CSV is required (where to write the schedule)" if ENV["CSV"].blank?
+    sized = LoudnessTask.adjustments.map do |adj|
+      [ adj, LoudnessTask.tracks_for(adj).sum { it.mp3_audio.blob.byte_size } ]
+    end
+    entries = LoudnessSchedule.call(
+      sized, start_date: Date.parse(ENV["START_DATE"]),
+             daily_bytes: (ENV.fetch("DAILY_GB", "20").to_f * 1_000_000_000).to_i
+    )
+
+    require "csv"
+    tracks = 0
+    CSV.open(ENV["CSV"], "w") do |csv|
+      csv << %w[scheduled_date track_id show_date position title method gain_db old_mp3_url old_url_works_through]
+      entries.each do |entry|
+        adj = entry.adjustment
+        LoudnessTask.tracks_for(adj).each do |track|
+          tracks += 1
+          csv << [ entry.day, track.id, adj.date, track.position, track.title, adj.method, adj.gain_db,
+                   track.mp3_url, entry.old_url_works_through ]
+        end
+      end
+    end
+
+    puts "  day          shows  lossless  limiter      GB"
+    entries.group_by(&:day).each do |day, group|
+      methods = group.map { it.adjustment.method }
+      puts "  #{day}  #{group.size.to_s.rjust(5)}  #{methods.count(:lossless).to_s.rjust(8)}  " \
+           "#{methods.count(:limiter).to_s.rjust(7)}  #{format('%6.1f', group.sum(&:bytes) / 1e9)}"
+    end
+    puts "#{entries.size} shows, #{tracks} tracks, #{format('%.1f', entries.sum(&:bytes) / 1e9)} GB " \
+         "over #{entries.map(&:day).uniq.size} days. Wrote #{ENV['CSV']}"
+  end
+
+  desc "Apply one day of a loudness schedule (SCHEDULE=path DAY=today APPLY=1 THREADS= BACKUP_DIR= FORCE=1)"
+  task apply: :environment do
+    abort "SCHEDULE is required (CSV from rails loudness:schedule)" if ENV["SCHEDULE"].blank?
+    require "csv"
+    day = ENV["DAY"].present? ? Date.parse(ENV["DAY"]) : LoudnessSchedule.today
+    apply = ENV["APPLY"] == "1"
+    if apply && day != LoudnessSchedule.today && ENV["FORCE"] != "1"
+      abort "#{day} is not today in Pacific time; the schedule promised old URLs by date. Set FORCE=1 to run anyway."
+    end
+    rows = CSV.read(ENV["SCHEDULE"], headers: true).select { it["scheduled_date"] == day.to_s }
+    backup_dir = ENV["BACKUP_DIR"].presence
+    if apply && backup_dir.nil? && rows.any? { it["method"] == "limiter" }
+      abort "BACKUP_DIR is required when re-encoding (limiter); originals are kept there"
+    end
+
+    tracks = Track.includes(:show, mp3_audio_attachment: :blob).where(id: rows.map { it["track_id"] }).index_by(&:id)
+    work, skipped = rows.partition do |row|
+      track = tracks[row["track_id"].to_i]
+      track && track.loudness_gain_db.nil? && track.mp3_url == row["old_mp3_url"]
+    end
+    puts "#{day}: #{work.size} tracks to adjust, #{skipped.size} skipped (already adjusted, removed or audio changed)"
+    skipped.each { puts "  skipped #{it['show_date']} ##{it['position']} #{it['title']}" }
+    next puts("Dry run. Set APPLY=1 to rewrite audio.") unless apply
+
+    threads = ENV.fetch("THREADS", "1").to_i.clamp(1, 8)
+    queue = Queue.new
+    work.each { queue << it }
+    queue.close
+    done = 0
+    failures = []
+    lock = Mutex.new
+    Array.new(threads) do
+      Thread.new do
+        while (row = queue.pop)
+          Rails.application.executor.wrap do
+            track = Track.includes(:show).find(row["track_id"])
+            gain_db = row["gain_db"].to_f
+            method = row["method"].to_sym
+            before = track.loudness_lufs
+            begin
+              result = track.apply_loudness_gain!(
+                gain_db:, method:, backup_dir: (backup_dir if method == :limiter)
+              )
+              line = "#{LoudnessTask.fmt(before)} to #{LoudnessTask.fmt(result&.integrated_lufs)} " \
+                     "TP=#{LoudnessTask.fmt(result&.true_peak_db)}"
+            rescue StandardError => e
+              lock.synchronize do
+                failures << "#{track.show.date} ##{track.position} #{track.title}: #{e.message}\n" \
+                            "    Track.find(#{track.id}).apply_loudness_gain!(gain_db: #{gain_db}, method: :#{method})"
+              end
+              line = "FAILED"
+            end
+            lock.synchronize do
+              puts "[#{done += 1}/#{work.size}] #{track.show.date} #{track.position.to_s.rjust(2)} " \
+                   "#{method} #{LoudnessTask.fmt(gain_db, 5)} #{line}  #{track.title}"
+            end
+          end
+        end
+      end
+    end.each(&:join)
+    Rails.cache.clear
+    puts "Done: #{work.size - failures.size} adjusted, #{failures.size} failed"
     failures.each { puts "  #{it}" }
   end
 

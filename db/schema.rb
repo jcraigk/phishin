@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_19_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -303,6 +303,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_120000) do
     t.boolean "exclude_from_stats", default: false
     t.integer "jam_starts_at_second"
     t.integer "likes_count", default: 0
+    t.float "loudness_gain_db"
+    t.string "loudness_gain_method"
     t.float "loudness_lufs"
     t.float "loudness_range_lu"
     t.float "max_short_term_lufs"

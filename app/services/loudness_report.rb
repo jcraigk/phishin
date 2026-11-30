@@ -6,7 +6,7 @@ class LoudnessReport
   GAIN_STEP_DB = 1.5
 
   ShowRow = Data.define(
-    :date, :lufs, :true_peak_db, :deviation_lu, :wanted_gain_db, :lossless_gain_db,
+    :show_id, :date, :lufs, :true_peak_db, :deviation_lu, :wanted_gain_db, :lossless_gain_db,
     :tracks_measured, :tracks_total
   ) do
     def flagged? = deviation_lu.abs >= SHOW_DEVIATION_LU
@@ -31,9 +31,13 @@ class LoudnessReport
 
   def self.lossless_gain_db(wanted_gain_db, true_peak_db)
     gain = wanted_gain_db.positive? ? [ wanted_gain_db, PEAK_CEILING_DB - true_peak_db ].min : wanted_gain_db
-    steps = (gain.abs / GAIN_STEP_DB).floor
+    whole_steps_db(gain)
+  end
+
+  def self.whole_steps_db(gain_db)
+    steps = (gain_db.abs / GAIN_STEP_DB).floor
     return 0.0 if steps.zero?
-    (steps * GAIN_STEP_DB * (gain.negative? ? -1 : 1)).round(1)
+    (steps * GAIN_STEP_DB * (gain_db.negative? ? -1 : 1)).round(1)
   end
 
   def initialize(show_ids: nil)
@@ -84,6 +88,7 @@ class LoudnessReport
   def show_row(show_id, stats, reference)
     wanted = (reference - stats[:lufs]).round(1)
     ShowRow.new(
+      show_id:,
       date: stats[:date],
       lufs: stats[:lufs],
       true_peak_db: stats[:peak],
