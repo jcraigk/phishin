@@ -523,6 +523,28 @@
   }
 }
 
+.admin-loudness-panel {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--error-red);
+  border-radius: 4px;
+
+  .admin-loudness-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .admin-loudness-fix {
+    color: var(--text-gray);
+    font-size: 0.85rem;
+  }
+}
+
 .admin-song-results {
   position: absolute;
   z-index: 10;

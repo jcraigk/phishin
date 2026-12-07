@@ -80,6 +80,12 @@ RSpec.describe LoudnessReport do
     it "counts measured tracks against tracks with audio" do
       expect(report.shows.first).to have_attributes(tracks_measured: 2, tracks_total: 2)
     end
+
+    it "uses a given reference instead of the median" do
+      show = Show.find_by(date: "1985-11-14")
+      given = described_class.call(show_ids: [ show.id ], reference_lufs: -20.0)
+      expect([ given.reference_lufs, given.shows.map(&:deviation_lu) ]).to eq([ -20.0, [ -7.0 ] ])
+    end
   end
 
   context "with a track that bursts above its show" do

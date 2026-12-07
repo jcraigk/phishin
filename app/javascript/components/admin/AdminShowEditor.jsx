@@ -10,6 +10,7 @@ import NotesTab from "./NotesTab";
 import ShowPanel from "./ShowPanel";
 import VenueControl from "./VenueControl";
 import PublishPanel from "./PublishPanel";
+import LoudnessPanel from "./LoudnessPanel";
 import StagingEditor from "./StagingEditor";
 import IngestProgress from "./IngestProgress";
 import Modal from "./Modal";
@@ -168,6 +169,7 @@ const AdminShowEditor = () => {
         ) : (
           <>
             <ShowPanel />
+            <LoudnessPanel />
             <nav className="admin-tabs">
               {TABS.map((t) => (
                 <button

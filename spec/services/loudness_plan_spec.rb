@@ -53,4 +53,29 @@ RSpec.describe LoudnessPlan do
     create(:track, show: Show.find_by(date: "1985-11-14"), position: 3, duration: 300_000)
     expect(plan).not_to have_key("1985-11-14")
   end
+
+  describe ".fix_for" do
+    def row(deviation_lu:, lossless_gain_db:)
+      LoudnessReport::ShowRow.new(
+        show_id: 1, date: Date.new(1995, 1, 1), lufs: -16.7 + deviation_lu, true_peak_db: -0.5,
+        deviation_lu:, wanted_gain_db: -deviation_lu, lossless_gain_db:, tracks_measured: 2, tracks_total: 2
+      )
+    end
+
+    it "cuts a loud show losslessly" do
+      expect(described_class.fix_for(row(deviation_lu: 4.0, lossless_gain_db: -3.0))).to eq([ -3.0, :lossless ])
+    end
+
+    it "boosts a 4+ LU quiet show with no headroom through the limiter" do
+      expect(described_class.fix_for(row(deviation_lu: -5.0, lossless_gain_db: 0.0))).to eq([ 5.0, :limiter ])
+    end
+
+    it "offers nothing for a 3 to 4 LU quiet show with no headroom" do
+      expect(described_class.fix_for(row(deviation_lu: -3.5, lossless_gain_db: 0.0))).to be_nil
+    end
+
+    it "offers the partial lossless boost a 3 to 4 LU quiet show has room for" do
+      expect(described_class.fix_for(row(deviation_lu: -3.5, lossless_gain_db: 1.5))).to eq([ 1.5, :lossless ])
+    end
+  end
 end

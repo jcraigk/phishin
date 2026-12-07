@@ -129,6 +129,70 @@ RSpec.describe "API v2 Admin Shows" do
     end
   end
 
+  describe "loudness" do
+    let!(:show) { create(:show, date: "2025-08-01", published: false) }
+    let(:fix) { LoudnessCheck::Fix.new(gain_db: -4.5, method: :lossless) }
+
+    def check_with(fix)
+      LoudnessCheck::Result.new(
+        lufs: -12.0, reference_lufs: -16.7, deviation_lu: 4.7, true_peak_db: -0.5,
+        tracks_measured: 2, tracks_total: 2, fix:
+      )
+    end
+
+    it "returns 401 for the check without a token" do
+      get "/api/v2/admin/shows/2025-08-01/loudness"
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "returns 403 for the fix for a non-admin user" do
+      post "/api/v2/admin/shows/2025-08-01/loudness_fix", headers: { "X-Auth-Token" => token_for(user) }
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    it "returns the loudness check" do
+      allow(LoudnessCheck).to receive(:call).and_return(check_with(fix))
+      get "/api/v2/admin/shows/2025-08-01/loudness", headers: admin_headers
+      expect(JSON.parse(response.body)).to include(
+        "deviation_lu" => 4.7, "flagged" => true, "fix" => { "gain_db" => -4.5, "method" => "lossless" }
+      )
+    end
+
+    it "enqueues the fix job" do
+      allow(LoudnessCheck).to receive(:call).and_return(check_with(fix))
+      expect {
+        post "/api/v2/admin/shows/2025-08-01/loudness_fix", headers: admin_headers
+      }.to change(Admin::LoudnessFixJob.jobs, :size).by(1)
+      job = AdminJob.find(JSON.parse(response.body)["job_id"])
+      expect(Admin::LoudnessFixJob.jobs.last["args"]).to eq([ show.id, job.id ])
+    end
+
+    it "records the fix job kind" do
+      allow(LoudnessCheck).to receive(:call).and_return(check_with(fix))
+      post "/api/v2/admin/shows/2025-08-01/loudness_fix", headers: admin_headers
+      expect(AdminJob.last).to have_attributes(kind: "loudness_fix", show:)
+    end
+
+    it "refuses a second fix while one is running" do
+      allow(LoudnessCheck).to receive(:call).and_return(check_with(fix))
+      create(:admin_job, kind: "loudness_fix", show:, status: "running")
+      expect {
+        post "/api/v2/admin/shows/2025-08-01/loudness_fix", headers: admin_headers
+      }.not_to change(Admin::LoudnessFixJob.jobs, :size)
+      expect([ response.status, JSON.parse(response.body)["message"] ])
+        .to eq([ 422, "A loudness fix is already running for this show" ])
+    end
+
+    it "refuses the fix when there is nothing to fix" do
+      allow(LoudnessCheck).to receive(:call).and_return(check_with(nil))
+      expect {
+        post "/api/v2/admin/shows/2025-08-01/loudness_fix", headers: admin_headers
+      }.not_to change(Admin::LoudnessFixJob.jobs, :size)
+      expect([ response.status, JSON.parse(response.body)["message"] ])
+        .to eq([ 422, "Nothing to fix: loudness is within range" ])
+    end
+  end
+
   describe "PATCH /api/v2/admin/shows/:date" do
     let!(:show) { create(:show, date: "2025-08-01", published: false) }
     let(:venue) { create(:venue) }

@@ -24,6 +24,14 @@ module HasLoudness
     update_columns(LOUDNESS_COLUMNS.index_with(nil))
   end
 
+  def refresh_loudness
+    measure_loudness!
+  rescue LoudnessMeter::Error, ActiveStorage::FileNotFoundError => e
+    clear_loudness!
+    Rails.logger.warn("Loudness not measured for track #{id}: #{e.message}")
+    nil
+  end
+
   def apply_loudness_gain!(gain_db:, method:, backup_dir: nil)
     raise ArgumentError, "Track #{id} has no audio" if missing_audio?
     previous_gain = loudness_gain_db.to_f
@@ -40,7 +48,7 @@ module HasLoudness
     reload.process_mp3_audio
     update_columns(loudness_gain_db: (previous_gain + gain_db).round(1), loudness_gain_method: method.to_s)
     touch
-    measure_loudness!
+    reload
   end
 
   private

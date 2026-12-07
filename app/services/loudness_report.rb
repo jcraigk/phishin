@@ -20,7 +20,7 @@ class LoudnessReport
 
   Result = Data.define(:reference_lufs, :shows, :tracks)
 
-  def self.call(show_ids: nil) = new(show_ids:).call
+  def self.call(show_ids: nil, reference_lufs: nil) = new(show_ids:, reference_lufs:).call
 
   def self.combined_lufs(pairs)
     total = pairs.sum { |duration, _| duration }
@@ -40,12 +40,13 @@ class LoudnessReport
     (steps * GAIN_STEP_DB * (gain_db.negative? ? -1 : 1)).round(1)
   end
 
-  def initialize(show_ids: nil)
+  def initialize(show_ids: nil, reference_lufs: nil)
     @show_ids = show_ids
+    @reference_lufs = reference_lufs
   end
 
   def call
-    reference = median(show_loudness.values.map { it[:lufs] })
+    reference = @reference_lufs || median(show_loudness.values.map { it[:lufs] })
     return Result.new(reference_lufs: nil, shows: [], tracks: []) if reference.nil?
 
     rows = show_loudness.slice(*selected_show_ids).map { |show_id, stats| show_row(show_id, stats, reference) }
@@ -59,11 +60,16 @@ class LoudnessReport
   private
 
   def tracks
-    @tracks ||= Track.with_audio.joins(:show).loudness_measured
+    @tracks ||= tracks_scope.joins(:show).loudness_measured
                      .where.not(duration: 0)
                      .pluck(:show_id, "shows.date", :position, :title, :duration,
                             :loudness_lufs, :true_peak_db, :max_short_term_lufs)
                      .map { |row| %i[show_id date position title duration lufs peak max_st].zip(row).to_h }
+  end
+
+  def tracks_scope
+    scope = Track.with_audio
+    @reference_lufs && @show_ids ? scope.where(show_id: @show_ids) : scope
   end
 
   def show_loudness

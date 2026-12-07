@@ -8,6 +8,7 @@ import useJobRunner from "./useJobRunner";
 import { adminGet, adminPost } from "./adminApi";
 import { formatDate } from "../helpers/utils";
 import Modal from "./Modal";
+import { loudnessSummary } from "./loudnessSummary";
 
 const PUBLISH_STEPS =
   "Publishing computes song performance gaps, applies debut and bustout tags, syncs lore, " +
@@ -17,6 +18,7 @@ const PUBLISH_STEPS =
 const PublishPanel = () => {
   const { show, reload, gapsStale, setError } = useContext(EditorContext);
   const [readiness, setReadiness] = useState(null);
+  const [loudness, setLoudness] = useState(null);
   const [modal, setModal] = useState(null);
   const publish = useJobRunner();
 
@@ -26,6 +28,9 @@ const PublishPanel = () => {
   const loadReadiness = useCallback(
     async (isCurrent = () => true) => {
       try {
+        adminGet(`/shows/${show.date}/loudness`)
+          .then((check) => isCurrent() && setLoudness(check))
+          .catch(() => isCurrent() && setLoudness(null));
         const data = await adminGet(`/shows/${show.date}/readiness`);
         if (!isCurrent()) return;
         setReadiness(data);
@@ -56,6 +61,7 @@ const PublishPanel = () => {
   if (show.published) return null;
 
   const ready = Boolean(readiness && readiness.ready);
+  const loudnessNote = loudnessSummary(loudness);
   const issues = (readiness && readiness.issues) || [];
 
   const close = () => setModal(null);
@@ -100,6 +106,9 @@ const PublishPanel = () => {
       {modal === "confirm" && (
         <Modal title={<>Publish {formatDate(show.date)}?</>} onClose={close}>
           <p className="admin-publish-note">{PUBLISH_STEPS}</p>
+          {loudnessNote && (
+            <p className="admin-publish-note">Loudness: {loudnessNote}. You can still publish.</p>
+          )}
           {gapsStale && (
             <p className="admin-publish-note">
               Track edits have not been reflected in gap data. Publishing recomputes

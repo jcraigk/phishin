@@ -42,9 +42,16 @@ RSpec.describe HasLoudness do
       track.update_columns(loudness_lufs: -20.0, true_peak_db: -1.0)
     end
 
-    it "clears the stale measurement" do
+    it "measures the new audio" do
+      track.update_columns(loudness_lufs: -99.0)
       track.process_mp3_audio
-      expect(track.reload).to have_attributes(loudness_lufs: nil, true_peak_db: nil)
+      expect(track.reload.loudness_lufs).to be_within(1.0).of(LoudnessMeter.call(source).integrated_lufs)
+    end
+
+    it "clears loudness and keeps going when the audio cannot be measured" do
+      allow(LoudnessMeter).to receive(:call).and_raise(LoudnessMeter::Error, "bad")
+      expect { track.process_mp3_audio }.not_to raise_error
+      expect(track.reload.loudness_lufs).to be_nil
     end
   end
 
@@ -75,6 +82,12 @@ RSpec.describe HasLoudness do
     it "keeps the old blob so its URL still serves and stamps it superseded" do
       track.apply_loudness_gain!(gain_db: 3.0, method: :lossless)
       expect(old_blob.reload.metadata["superseded_at"]).to be_present
+    end
+
+    it "returns the track with fresh loudness" do
+      result = track.apply_loudness_gain!(gain_db: 3.0, method: :lossless)
+      expect(result).to eq(track)
+      expect(result.loudness_lufs).to be_present
     end
 
     it "records the applied gain and method" do

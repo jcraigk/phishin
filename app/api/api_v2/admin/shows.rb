@@ -29,6 +29,21 @@ class ApiV2::Admin::Shows < ApiV2::Admin::Base
         Admin::ShowReadiness.call(admin_show)
       end
 
+      desc "Loudness of a show against the library", hidden: true
+      get ":date/loudness", requirements: DATE do
+        LoudnessCheck.call(admin_show).as_json
+      end
+
+      desc "Apply the suggested loudness fix to every track", hidden: true
+      post ":date/loudness_fix", requirements: DATE do
+        show = admin_show
+        if AdminJob.active.where(show:, kind: "loudness_fix").exists?
+          error!({ message: Admin::LoudnessFixJob::ALREADY_RUNNING }, 422)
+        end
+        error!({ message: Admin::LoudnessFixJob::NOTHING_TO_FIX }, 422) unless LoudnessCheck.call(show).fix
+        enqueue_job("loudness_fix", Admin::LoudnessFixJob, show:)
+      end
+
       desc "Publish a draft show", hidden: true
       post ":date/publish", requirements: DATE do
         show = admin_show

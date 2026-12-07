@@ -5,6 +5,18 @@ class LoudnessPlan
 
   def self.call(report) = new(report).call
 
+  def self.fix_for(row)
+    gain_db, method =
+      if row.wanted_gain_db.negative? || row.lossless_gain_db == LoudnessReport.whole_steps_db(row.wanted_gain_db)
+        [ row.lossless_gain_db, :lossless ]
+      elsif row.deviation_lu <= -LIMITER_DEVIATION_LU
+        [ row.wanted_gain_db, :limiter ]
+      else
+        [ row.lossless_gain_db, :lossless ]
+      end
+    [ gain_db, method ] unless gain_db.zero?
+  end
+
   def initialize(report)
     @report = report
   end
@@ -24,22 +36,8 @@ class LoudnessPlan
   end
 
   def adjustment_for(row)
-    gain_db, method = gain_and_method(row)
-    return if gain_db.zero?
+    gain_db, method = self.class.fix_for(row)
+    return if gain_db.nil?
     Adjustment.new(show_id: row.show_id, date: row.date, deviation_lu: row.deviation_lu, gain_db:, method:)
-  end
-
-  def gain_and_method(row)
-    if row.wanted_gain_db.negative? || headroom_allows_full_steps?(row)
-      [ row.lossless_gain_db, :lossless ]
-    elsif row.deviation_lu <= -LIMITER_DEVIATION_LU
-      [ row.wanted_gain_db, :limiter ]
-    else
-      [ row.lossless_gain_db, :lossless ]
-    end
-  end
-
-  def headroom_allows_full_steps?(row)
-    row.lossless_gain_db == LoudnessReport.whole_steps_db(row.wanted_gain_db)
   end
 end

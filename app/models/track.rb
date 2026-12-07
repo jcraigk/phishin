@@ -94,10 +94,10 @@ class Track < ApplicationRecord
   def process_mp3_audio
     return if missing_audio?
     save_duration
-    clear_loudness!
     show.save_duration
     apply_id3_tags
     generate_waveform_image
+    refresh_loudness
     purge_stale_album_zip
   end
 

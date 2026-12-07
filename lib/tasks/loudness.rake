@@ -147,11 +147,11 @@ namespace :loudness do
             method = row["method"].to_sym
             before = track.loudness_lufs
             begin
-              result = track.apply_loudness_gain!(
+              track = track.apply_loudness_gain!(
                 gain_db:, method:, backup_dir: (backup_dir if method == :limiter)
               )
-              line = "#{LoudnessTask.fmt(before)} to #{LoudnessTask.fmt(result&.integrated_lufs)} " \
-                     "TP=#{LoudnessTask.fmt(result&.true_peak_db)}"
+              line = "#{LoudnessTask.fmt(before)} to #{LoudnessTask.fmt(track.loudness_lufs)} " \
+                     "TP=#{LoudnessTask.fmt(track.true_peak_db)}"
             rescue StandardError => e
               lock.synchronize do
                 failures << "#{track.show.date} ##{track.position} #{track.title}: #{e.message}\n" \
