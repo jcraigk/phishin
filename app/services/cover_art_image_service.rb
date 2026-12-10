@@ -10,7 +10,7 @@ class CoverArtImageService < ApplicationService
     openai/gpt-image-2.6-sunburst
     openai/gpt-image-2.6-sunburst:xhigh
     openai/gpt-image-2.6-sunburst:max
-    google/gemini-nano-banana-2.1
+    google/gemini-nano-banana-3
     google/gemini-3.1-flash-image
     google/gemini-3-pro-image
   ].freeze
