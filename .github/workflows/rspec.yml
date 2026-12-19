@@ -59,6 +59,8 @@ jobs:
         bsdtar --version
         convert -version | head -1
         uv --version
+    - name: Run Python tests
+      run: uv run --with pytest --with numpy --with requests pytest scripts/tests -q
     - name: Setup Ruby
       uses: ruby/setup-ruby@v1
       with:

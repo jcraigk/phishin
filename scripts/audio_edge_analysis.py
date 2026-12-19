@@ -1671,19 +1671,28 @@ def frame_rms_db(waveform, n_frames):
     return 20 * np.log10(rms + 1e-10)
 
 
-def analyze_edge(yamnet, banter_finder, path, duration_s, edge, args, label, songs, url, share_url=""):
-    window_s = min(args.window, duration_s)
-    offset_s = 0.0 if edge == "leading" else duration_s - window_s
-    waveform = decode_segment(path, offset_s, window_s)
-    scores = yamnet.scores(waveform)
-    n = len(scores)
-    music = scores[:, yamnet.music_idx]
-    crowd = scores[:, yamnet.crowd_idx].max(axis=1)
-    speech = scores[:, yamnet.speech_idx].max(axis=1)
-    rms_db = frame_rms_db(waveform, n)
+@dataclass
+class RunMeasure:
+    run_frames: list
+    run_s: float
+    region: list
+    boundary_s: float
+    character: dict
+    stats: tuple  # mean music, crowd and rms over the run
 
-    music_sm = median_smooth(music, k=5)
-    nonmusic = music_sm < args.music_threshold
+
+def measure_run(music_sm, crowd, speech, rms_db, edge, offset_s, duration_s,
+                music_threshold, ring_threshold, music_raw=None):
+    """Find the contiguous non-music run anchored at one edge of a window.
+
+    Frame arrays cover the window starting at offset_s (track time). The
+    returned boundary is where the music starts (leading) or ends (trailing),
+    pulled outward through ring-out frames.
+    """
+    if music_raw is None:
+        music_raw = music_sm
+    n = len(music_sm)
+    nonmusic = music_sm < music_threshold
 
     # Walk inward from the edge; median smoothing has already removed short
     # blips. A surviving blip (a few music-ish seconds of crowd noise) must not
@@ -1693,7 +1702,7 @@ def analyze_edge(yamnet, banter_finder, path, duration_s, edge, args, label, son
 
     def sustained(i):
         w = music_sm[i:i + look] if edge == "leading" else music_sm[max(0, i - look + 1):i + 1]
-        return float(np.median(w)) >= args.music_threshold
+        return float(np.median(w)) >= music_threshold
 
     order = range(n) if edge == "leading" else range(n - 1, -1, -1)
     run_frames = []
@@ -1715,7 +1724,7 @@ def analyze_edge(yamnet, banter_finder, path, duration_s, edge, args, label, son
             "crowd": round(float(crowdy.mean()), 2),
             "speech": round(float(speechy.mean()), 2),
         }
-        stats = (float(music[idx].mean()), float(crowd[idx].mean()), float(rms_db[idx].mean()))
+        stats = (float(music_raw[idx].mean()), float(crowd[idx].mean()), float(rms_db[idx].mean()))
     else:
         region = []
         character = {}
@@ -1732,12 +1741,32 @@ def analyze_edge(yamnet, banter_finder, path, duration_s, edge, args, label, son
         # of the music, stopping at the first quiet frame — an isolated blip of
         # music-ish crowd noise deep in the run must not drag the boundary out.
         for i in reversed(run_frames):  # run_frames ends at the music-side edge
-            if music_sm[i] < args.ring_threshold:
+            if music_sm[i] < ring_threshold:
                 break
             if edge == "leading":
                 boundary = min(boundary, offset_s + i * FRAME_HOP_S)
             else:
                 boundary = max(boundary, offset_s + i * FRAME_HOP_S + FRAME_WIN_S)
+
+    return RunMeasure(run_frames, run_s, region, boundary, character, stats)
+
+
+def analyze_edge(yamnet, banter_finder, path, duration_s, edge, args, label, songs, url, share_url=""):
+    window_s = min(args.window, duration_s)
+    offset_s = 0.0 if edge == "leading" else duration_s - window_s
+    waveform = decode_segment(path, offset_s, window_s)
+    scores = yamnet.scores(waveform)
+    n = len(scores)
+    music = scores[:, yamnet.music_idx]
+    crowd = scores[:, yamnet.crowd_idx].max(axis=1)
+    speech = scores[:, yamnet.speech_idx].max(axis=1)
+    rms_db = frame_rms_db(waveform, n)
+
+    music_sm = median_smooth(music, k=5)
+    measured = measure_run(music_sm, crowd, speech, rms_db, edge, offset_s, duration_s,
+                           args.music_threshold, args.ring_threshold, music_raw=music)
+    run_s, region = measured.run_s, measured.region
+    character, stats, boundary = measured.character, measured.stats, measured.boundary_s
 
     # Sanity signal for review: how much quieter the cut side of the boundary
     # is than the music side (median RMS over ~10s windows). A near-zero drop
