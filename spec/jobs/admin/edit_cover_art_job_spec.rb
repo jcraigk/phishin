@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe Admin::EditCoverArtJob, :open_router do
   let(:show) { create(:show, date: "2024-07-19", cover_art_prompt: "a red barn") }
   let(:admin_job) { create(:admin_job, kind: "cover_art_edit", show:) }
-  let(:image_bytes) { File.binread(Rails.root.join("spec/fixtures/files/cover-art-large.jpg")) }
+  let(:image_bytes) { File.binread(file_fixture("cover-art-large.jpg")) }
   let(:source_blob) do
     ActiveStorage::Blob.create_and_upload!(
       io: StringIO.new(image_bytes), filename: "source.png", content_type: "image/png"

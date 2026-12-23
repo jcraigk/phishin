@@ -1,4 +1,4 @@
-FROM ruby:4.0.4-slim
+FROM ruby:4.0.10-slim
 
 ARG APP_NAME=phishin
 
