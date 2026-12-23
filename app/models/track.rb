@@ -109,9 +109,8 @@ class Track < ApplicationRecord
 
   def save_duration
     return if missing_audio?
-    mp3_audio.analyze unless mp3_audio.analyzed?
-    duration_ms = (mp3_audio.blob.metadata[:duration] * 1000).round
-    update_column(:duration, duration_ms)
+    seconds = mp3_audio.open { |file| Mp3Duration.call(file.path) }
+    update_column(:duration, (seconds * 1000).round)
   end
 
   def update_show_audio_status

@@ -39,6 +39,34 @@ RSpec.describe Track do
     end
   end
 
+  describe "#process_mp3_audio duration" do
+    let(:dir) { Rails.root.join("tmp/spec/track_duration") }
+    let(:whole) { dir.join("whole.mp3") }
+    let(:track) { create(:track) }
+
+    before do
+      FileUtils.mkdir_p(dir)
+      system(
+        "ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=30",
+        "-ac", "2", "-c:a", "libmp3lame", "-q:a", "2", whole.to_s, exception: true
+      )
+      allow(WaveformImageService).to receive(:call)
+      allow(Id3TagService).to receive(:call)
+      allow(track).to receive(:refresh_loudness)
+      track.mp3_audio.attach(
+        io: StringIO.new(File.binread(whole).byteslice(0, File.size(whole) / 3)),
+        filename: "a.mp3", content_type: "audio/mpeg"
+      )
+    end
+
+    after { FileUtils.rm_rf(dir) }
+
+    it "stores the audio's real length when the header claims more" do
+      track.process_mp3_audio
+      expect(track.reload.duration).to be_within(100).of(9_930)
+    end
+  end
+
   describe ".by_url" do
     let!(:show) { create(:show, date: "2023-01-01") }
     let!(:track) { create(:track, show:, slug: "bathtub-gin") }
