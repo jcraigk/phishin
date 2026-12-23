@@ -50,6 +50,7 @@ gem "will_paginate"
 group :development do
   gem "brakeman"
   gem "bullet"
+  gem "bundler-audit"
   gem "dotenv-rails"
   gem "rubocop-capybara"
   gem "rubocop-factory_bot"

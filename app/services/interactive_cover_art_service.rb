@@ -68,7 +68,6 @@ class InteractiveCoverArtService < ApplicationService
     puts \
       "🏟  \e]8;;#{show.url}\a#{formatted_date}\e]8;;\a - " \
       "#{show.venue_name} - #{show.venue.location}"
-    display_image_in_terminal(show.cover_art_urls[:large]) if show.cover_art.attached?
     if show.cover_art_parent_show_id.present?
       parent_show = Show.find(show.cover_art_parent_show_id)
       parent_date = parent_show.date.strftime("%b %-d, %Y")
@@ -214,12 +213,6 @@ class InteractiveCoverArtService < ApplicationService
     key = image_url[%r{/blob/([^/]+)\.png\z}, 1]
     @candidate_blob_keys << key if key
     puts "Image ##{@urls.size}: #{image_url}"
-    display_image_in_terminal(image_url)
-  end
-
-  def display_image_in_terminal(image_url)
-    return unless system("which timg > /dev/null 2>&1")
-    system("timg --pixelation=iterm2 -g 120x120 \"#{image_url}\" 2>/dev/null")
   end
 
   def use_parent_cover_art(show)
@@ -230,7 +223,6 @@ class InteractiveCoverArtService < ApplicationService
 
   def apply_album_cover_and_id3_tags(show)
     AlbumCoverService.call(show)
-    display_image_in_terminal(show.album_cover_url)
     show.tracks.each(&:apply_id3_tags)
     puts "✔️ \e]8;;#{show.url}\a#{show.date.strftime("%b %-d, %Y")}\e]8;;\a"
   end
