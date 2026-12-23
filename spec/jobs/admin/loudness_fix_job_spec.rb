@@ -3,11 +3,22 @@ require "rails_helper"
 RSpec.describe Admin::LoudnessFixJob do
   let(:show) { create(:show, date: "1990-12-02") }
   let(:admin_job) { create(:admin_job, kind: "loudness_fix", show:) }
-  let(:source) { Rails.root.join("tmp/spec/loudness/tone_minus20.mp3") }
+  let(:source) { build_tone(Rails.root.join("tmp/spec/loudness/tone_minus20.mp3")) }
   let(:backup_dir) { Rails.root.join("tmp/spec/loudness_fix_backups") }
   let!(:first) { audio_track(1) }
   let!(:second) { audio_track(2) }
   let!(:gone) { create(:track, show:, position: 3, audio_status: "missing") }
+
+  def build_tone(path)
+    return path if File.exist?(path)
+    FileUtils.mkdir_p(path.dirname)
+    system(
+      "ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+      "sine=frequency=440:duration=10,volume=-20dB", "-ac", "2", "-b:a", "128k", path.to_s,
+      exception: true
+    )
+    path
+  end
 
   def audio_track(position)
     track = create(:track, show:, position:)
@@ -25,14 +36,6 @@ RSpec.describe Admin::LoudnessFixJob do
   def perform = described_class.new.perform(show.id, admin_job.id)
 
   before do
-    FileUtils.mkdir_p(source.dirname)
-    unless File.exist?(source)
-      system(
-        "ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
-        "sine=frequency=440:duration=10,volume=-20dB", "-ac", "2", "-b:a", "128k", source.to_s,
-        exception: true
-      )
-    end
     FileUtils.rm_rf(backup_dir)
     allow(ENV).to receive(:fetch).and_call_original
     allow(ENV).to receive(:fetch).with("LOUDNESS_BACKUP_DIR", nil).and_return(backup_dir.to_s)
