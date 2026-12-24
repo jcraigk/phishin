@@ -119,6 +119,25 @@
     border: none;
   }
 
+  .user-avatar {
+    width: 2rem;
+    height: 2rem;
+    max-height: none;
+    border-radius: 50%;
+    object-fit: cover;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2);
+    transition: box-shadow 0.15s;
+  }
+
+  .navbar-burger:hover .user-avatar,
+  .dropdown-trigger button:hover .user-avatar {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4);
+  }
+
+  .navbar-burger.is-active .user-avatar {
+    box-shadow: 0 0 0 2px var(--text-gray);
+  }
+
   .navbar-start {
     flex-grow: 1;
     display: flex;
@@ -129,6 +148,32 @@
   .navbar-item {
     display: flex;
     align-items: center;
+  }
+
+  @media (min-width: 1024px) {
+    .account-label {
+      display: none;
+    }
+
+    .user-dropdown.has-avatar {
+      .username,
+      .dropdown-trigger .icon {
+        display: none;
+      }
+
+      .dropdown-trigger button {
+        width: auto;
+        padding: 0 0.5rem;
+        background-color: transparent;
+      }
+    }
+  }
+
+  @media (max-width: 1023px) {
+    .user-dropdown .user-avatar,
+    .user-dropdown .username {
+      display: none;
+    }
   }
 
   @media (min-width: 1023px) {

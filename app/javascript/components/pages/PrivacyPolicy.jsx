@@ -17,8 +17,10 @@ const PrivacyPolicy = () => {
       <h3>Website Accounts</h3>
       <p>
         When you sign in via Google OAuth, we store your email address, display name, and
-        authentication tokens solely to maintain your account. No other Google profile data is
-        accessed or stored.
+        authentication tokens solely to maintain your account. We also read the address of your
+        Google profile picture so we can show it in the site menu. That address is kept in your
+        browser, not in our database, and is removed when you log out. The picture itself loads
+        from Google. No other Google profile data is accessed or stored.
       </p>
 
       <h3>MCP Integrations (Phish.in ChatGPT App / Phish.in Claude App)</h3>

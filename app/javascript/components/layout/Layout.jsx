@@ -81,6 +81,7 @@ const LayoutContent = ({ props, navigate }) => {
         usernameUpdatedAt: props.usernameUpdatedAt,
         email: props.email,
         admin: props.admin === true || props.admin === "true",
+        avatarUrl: props.avatarUrl,
       }, "Google login successful");
     } else {
       let jwt = "";
@@ -88,6 +89,7 @@ const LayoutContent = ({ props, navigate }) => {
       let email = "";
       let usernameUpdatedAt = "";
       let admin = "";
+      let avatarUrl = null;
 
       if (typeof window !== "undefined") {
         jwt = localStorage.getItem("jwt");
@@ -95,10 +97,11 @@ const LayoutContent = ({ props, navigate }) => {
         usernameUpdatedAt = localStorage.getItem("usernameUpdatedAt");
         email = localStorage.getItem("email");
         admin = localStorage.getItem("admin");
+        avatarUrl = localStorage.getItem("avatarUrl");
       }
 
       if (jwt && username && email) {
-        setUser({ jwt, username, usernameUpdatedAt, email, admin: admin === "true" });
+        setUser({ jwt, username, usernameUpdatedAt, email, admin: admin === "true", avatarUrl });
       } else {
         setUser("anonymous");
       }
@@ -112,6 +115,11 @@ const LayoutContent = ({ props, navigate }) => {
       localStorage.setItem("usernameUpdatedAt", userData.usernameUpdatedAt);
       localStorage.setItem("email", userData.email);
       localStorage.setItem("admin", userData.admin ? "true" : "false");
+      if (userData.avatarUrl) {
+        localStorage.setItem("avatarUrl", userData.avatarUrl);
+      } else {
+        localStorage.removeItem("avatarUrl");
+      }
 
       const redirectPath = localStorage.getItem("redirectAfterLogin") || "/";
       localStorage.removeItem("redirectAfterLogin");
@@ -128,6 +136,7 @@ const LayoutContent = ({ props, navigate }) => {
       localStorage.removeItem("usernameUpdatedAt");
       localStorage.removeItem("email");
       localStorage.removeItem("admin");
+      localStorage.removeItem("avatarUrl");
     }
     navigate("/");
     setUser("anonymous");

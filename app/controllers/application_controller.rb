@@ -28,6 +28,7 @@ class ApplicationController < ActionController::Base
       usernameUpdatedAt: session[:username_updated_at],
       email: session[:email],
       admin: session[:admin],
+      avatarUrl: session[:avatar_url],
       alert: flash[:alert],
 
       # Misc
@@ -43,6 +44,7 @@ class ApplicationController < ActionController::Base
     session.delete(:username_updated_at)
     session.delete(:email)
     session.delete(:admin)
+    session.delete(:avatar_url)
 
     # Render layout + React app
     render html: "", layout: "application", status: @meta[:status]

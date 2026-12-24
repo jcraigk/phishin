@@ -24,6 +24,7 @@ class Oauth::SorceryController < ApplicationController
 
     reset_session
     store_user_data_in_session(user)
+    session[:avatar_url] = auth[:avatar_url]
     redirect_to root_path
   rescue StandardError => e
     Sentry.capture_exception(e)
@@ -68,7 +69,8 @@ class Oauth::SorceryController < ApplicationController
     raise "Google email not verified" unless data["verified_email"] == true
     {
       uid: data["id"],
-      email: data["email"]
+      email: data["email"],
+      avatar_url: data["picture"]
     }
   end
 
