@@ -15,5 +15,6 @@ Rails.application.configure do
   config.eager_load = true
   config.force_ssl = true
   config.i18n.fallbacks = true
+  config.log_level = :info
   config.require_master_key = true
 end
