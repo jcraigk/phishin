@@ -39,24 +39,12 @@ module HasCoverArt
       blob_url(album_zip, ext: :zip)
     end
 
-    def cover_art_path
-      attachment_path(cover_art)
-    end
-
     def album_cover_path
       attachment_path(album_cover)
     end
 
-    def album_zip_path
-      attachment_path(album_zip)
-    end
-
-    def attach_cover_art_by_url(image_url, zoom: 0)
-      attach_cover_art(image_url:, zoom:)
-    end
-
     def attach_cover_art_by_path(file_path, zoom: 0)
-      attach_cover_art(file_path:, zoom:)
+      attach_cover_art(file_path, zoom)
     end
 
     private
@@ -73,30 +61,14 @@ module HasCoverArt
       end
     end
 
-    def attach_cover_art(image_url: nil, file_path: nil, zoom: 0)
+    def attach_cover_art(file_path, zoom)
       Tempfile.create([ "cover_art_#{SecureRandom.hex}", ".jpg" ]) do |temp_jpg|
-        image = fetch_image(image_url, file_path)
+        image = MiniMagick::Image.open(file_path)
         process_image(image, temp_jpg.path, zoom)
         cover_art.attach \
           io: File.open(temp_jpg.path),
           filename: "cover_art_#{id}.jpg",
           content_type: "image/jpeg"
-      end
-    end
-
-    def fetch_image(image_url, file_path)
-      if image_url
-        response = Typhoeus.get(image_url)
-        raise "Failed to download image: #{response.body}" unless response.success?
-
-        Tempfile.create("cover_art_#{SecureRandom.hex}") do |temp_png|
-          temp_png.binmode
-          temp_png.write(response.body)
-          temp_png.rewind
-          MiniMagick::Image.open(temp_png.path)
-        end
-      elsif file_path
-        MiniMagick::Image.open(file_path)
       end
     end
 

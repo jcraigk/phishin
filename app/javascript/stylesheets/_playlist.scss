@@ -1,11 +1,5 @@
 @use "./variables" as *;
 
-.playlist-description-container {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-height: 4rem;
-}
-
 .badge-unsaved {
   background-color: var(--bg-red);
   padding: 0.3rem;

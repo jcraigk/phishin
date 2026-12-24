@@ -30,10 +30,6 @@ class Song < ApplicationRecord
     where("LOWER(title) SIMILAR TO ?", "#{char == '#' ? '[0-9]' : char.downcase}%")
   }
 
-  def self.random_with_lyrical_excerpt
-    where.not(lyrical_excerpt: nil).order(Arel.sql("RANDOM()")).first
-  end
-
   def as_json # rubocop:disable Metrics/MethodLength
     {
       id:,

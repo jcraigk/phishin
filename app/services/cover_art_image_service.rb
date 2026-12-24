@@ -1,6 +1,5 @@
 class CoverArtImageService < ApplicationService
   param :show
-  option :dry_run, default: -> { false }
   option :source_blob_key, default: -> { nil }
   option :edit_prompt, default: -> { nil }
   option :prompt_override, default: -> { nil }
@@ -21,7 +20,8 @@ class CoverArtImageService < ApplicationService
   end
 
   def call
-    generate_and_save_cover_art
+    result = generate_image
+    upload_candidate(result.b64, result.cost)
   end
 
   private
@@ -40,19 +40,6 @@ class CoverArtImageService < ApplicationService
 
   def quality
     image_model.split(":")[1] || DEFAULT_QUALITY
-  end
-
-  def generate_and_save_cover_art
-    if show.cover_art_parent_show_id && !editing?
-      parent_show = Show.find(show.cover_art_parent_show_id)
-      show.cover_art.attach(parent_show.cover_art.blob) unless dry_run
-      return
-    end
-
-    result = generate_image
-    url = upload_candidate(result.b64, result.cost)
-    show.attach_cover_art_by_url(url) unless dry_run
-    url
   end
 
   def generate_image

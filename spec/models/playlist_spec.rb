@@ -121,16 +121,6 @@ RSpec.describe Playlist do
 
   describe 'serialization' do
     let(:playlist) { create(:playlist) }
-    let(:expected_as_json_api_basic) do
-      {
-        slug: playlist.slug,
-        name: playlist.name,
-        duration: playlist.duration,
-        track_count: playlist.playlist_tracks.size,
-        created_at: playlist.created_at.iso8601,
-        updated_at: playlist.updated_at.iso8601
-      }
-    end
     let(:expected_as_json_api) do
       {
         slug: playlist.slug,
@@ -144,10 +134,6 @@ RSpec.describe Playlist do
 
     it 'provides #as_json_api' do
       expect(playlist.as_json_api).to eq(expected_as_json_api)
-    end
-
-    it 'provides #as_json_api_basic' do
-      expect(playlist.as_json_api_basic).to eq(expected_as_json_api_basic)
     end
   end
 end

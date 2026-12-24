@@ -1,16 +1,4 @@
 module OutputSchemas
-  VENUE = {
-    type: "object",
-    properties: {
-      name: { type: "string" },
-      slug: { type: %w[string null] },
-      url: { type: %w[string null] },
-      city: { type: %w[string null] },
-      state: { type: %w[string null] },
-      country: { type: %w[string null] }
-    }
-  }.freeze
-
   TAG_REF = {
     type: "object",
     properties: {

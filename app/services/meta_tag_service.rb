@@ -2,7 +2,6 @@ class MetaTagService < ApplicationService
   param :path
 
   TITLE_SUFFIX = " - #{App.app_name}"
-  BASE_TITLE = App.app_name
   DEFAULT_DESCRIPTION = App.app_desc
 
   HOME_TITLE = "Phish.in - Stream Live Phish Free | Audience Recordings & Setlists"
@@ -10,13 +9,6 @@ class MetaTagService < ApplicationService
     "Stream free live Phish audio. Phish.in is an open source archive of audience " \
     "recordings with complete setlists, song stats, and downloads for every show " \
     "from 1983 to today."
-
-  RESOURCES = {
-    "play" => Playlist,
-    "songs" => Song,
-    "tags" => Tag,
-    "venues" => Venue
-  }
 
   TITLES = {
     "/api-docs" => "API Docs",

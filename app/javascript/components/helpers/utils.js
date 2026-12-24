@@ -164,19 +164,6 @@ export const isIOS = () => {
   return /iPad|iPhone|iPod/.test(navigator.userAgent);
 };
 
-export const buildApiUrl = (baseUrl, audioStatusFilter = null) => {
-  if (!audioStatusFilter) return baseUrl;
-
-  const url = new URL(baseUrl, window.location.origin);
-  url.searchParams.set('audio_status', audioStatusFilter);
-  return url.toString();
-};
-
-export const authFetchWithAudioFilter = async (url, audioStatusFilter, options = {}) => {
-  const finalUrl = buildApiUrl(url, audioStatusFilter);
-  return authFetch(finalUrl, options);
-};
-
 export const getAudioStatusFilter = () => {
   const stored = localStorage.getItem('hideMissingAudio');
   const hideMissingAudio = stored !== null ? JSON.parse(stored) : true;

@@ -1,9 +1,8 @@
 class ShowImporter::FilenameMatcher
-  attr_reader :matches, :dir
+  attr_reader :matches
 
-  def initialize(dir = nil, filenames: nil)
-    @dir = dir
-    @explicit_filenames = filenames
+  def initialize(filenames:)
+    @filenames = filenames
     @matches = {}
 
     match_filenames_with_songs
@@ -16,6 +15,8 @@ class ShowImporter::FilenameMatcher
 
   private
 
+  attr_reader :filenames
+
   def match_filenames_with_songs
     filenames.each do |filename|
       s_filename = scrub_filename(filename)
@@ -24,18 +25,6 @@ class ShowImporter::FilenameMatcher
     end
 
     @matches = @matches.sort.to_h
-  end
-
-  def filenames
-    return @explicit_filenames if @explicit_filenames
-
-    Dir.entries(dir).reject do |e|
-      e.start_with?(".") || e =~ /.txt\z/
-    end
-  end
-
-  def scrub_dir_path(path)
-    path.delete("\\").tr("/", "-")
   end
 
   def scrub_filename(filename)

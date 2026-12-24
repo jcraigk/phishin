@@ -6,7 +6,6 @@ import LayoutWrapper from "./layout/LayoutWrapper";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faSearch } from "@fortawesome/free-solid-svg-icons";
 import { useAudioFilter } from "./contexts/AudioFilterContext";
-import { getAudioStatusFilter } from "./helpers/utils";
 
 const usStates = [
   "(US State)", "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME",

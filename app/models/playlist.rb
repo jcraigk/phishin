@@ -58,17 +58,6 @@ class Playlist < ApplicationRecord
     }
   end
 
-  def as_json_api_basic
-    {
-      slug:,
-      name:,
-      duration:,
-      track_count: playlist_tracks.size,
-      created_at: created_at.iso8601,
-      updated_at: updated_at.iso8601
-    }
-  end
-
   private
 
   def default_cover_art_track

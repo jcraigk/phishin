@@ -14,13 +14,6 @@ class Track < ApplicationRecord
   has_one_attached :mp3_audio
   has_one_attached :png_waveform
 
-  include PgSearch::Model
-  pg_search_scope(
-    :kinda_matching,
-    against: :title,
-    using: { tsearch: { any_word: true, normalization: 16 } }
-  )
-
   validates :position, :set, presence: true
   validates :position, uniqueness: { scope: :show_id }
   validates :title, presence: true, if: :on_published_show?

@@ -27,13 +27,6 @@ class Venue < ApplicationRecord
     "#{App.base_url}/venues/#{slug}"
   end
 
-  def long_name
-    str = name
-    str += " (#{abbrev})" if abbrev.present?
-    str += " (aka #{other_names_str})" if other_names.any?
-    str
-  end
-
   def other_names
     @other_names ||=
       if venue_renames.loaded?
@@ -41,10 +34,6 @@ class Venue < ApplicationRecord
       else
         venue_renames.order(renamed_on: :asc).pluck(:name)
       end
-  end
-
-  def other_names_str
-    other_names.join(", ")
   end
 
   def location

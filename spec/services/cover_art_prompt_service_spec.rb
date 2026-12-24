@@ -31,8 +31,8 @@ RSpec.describe CoverArtPromptService do
     end
   end
 
-  describe "a dry run" do
-    let(:result) { described_class.call(show, dry_run: true) }
+  describe "the result" do
+    let(:result) { described_class.call(show) }
 
     it "tells the image model every prompt is illustrated, not photorealistic" do
       expect(result[:prompts]).to all(include("Illustrated", "not photorealistic"))
@@ -62,7 +62,7 @@ RSpec.describe CoverArtPromptService do
 
   describe "the brief sent to the model" do
     let(:brief) do
-      described_class.call(show, dry_run: true)
+      described_class.call(show)
       sent_prompts.first
     end
 
@@ -88,7 +88,7 @@ RSpec.describe CoverArtPromptService do
     end
 
     it "assigns the chosen hue and a different style to each candidate" do
-      result = described_class.call(show, dry_run: true)
+      result = described_class.call(show)
       sent = sent_prompts.last
       expect(sent).to include(result[:hue])
       result[:styles].each do |style|
@@ -115,15 +115,10 @@ RSpec.describe CoverArtPromptService do
     end
   end
 
-  it "saves the first candidate on a run's first show" do
-    described_class.call(show)
-    expect(show.reload.cover_art_prompt).to start_with("A Saturn V rocket")
-  end
-
   it "raises when the model returns no prompts" do
     allow(OpenRouter).to receive(:chat).and_return(
       OpenRouter::ChatResult.new(text: { prompts: [] }.to_json, input_tokens: 0, output_tokens: 0, cost: 0)
     )
-    expect { described_class.call(show, dry_run: true) }.to raise_error(described_class::Error)
+    expect { described_class.call(show) }.to raise_error(described_class::Error)
   end
 end
