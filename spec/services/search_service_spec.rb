@@ -91,6 +91,40 @@ RSpec.describe SearchService do
     it_behaves_like 'expected results'
   end
 
+  context 'with holiday terms' do
+    let!(:show) { create(:show, date: "1999-12-31") }
+
+    before { create(:show, date: "2010-12-27") }
+
+    context 'with a two-digit year' do
+      let(:term) { 'NYE 99' }
+
+      it 'finds the show on that holiday' do
+        expect(service.call).to include(exact_show: show, other_shows: [])
+      end
+    end
+
+    context 'with a bare year' do
+      let(:term) { '1999' }
+
+      it 'does not treat the year as a date' do
+        create(:show, date: Time.zone.today - 10.years)
+        expect(service.call).to include(exact_show: nil, other_shows: [])
+      end
+    end
+  end
+
+  context 'with tour words that are not adjacent in the name' do
+    let(:term) { 'fall 1997' }
+    let!(:tour) { create(:tour, name: 'Fall Tour 1997', starts_on: '1997-11-13', ends_on: '1997-12-13') }
+
+    before { create(:tour, name: 'Fall Tour 1998', starts_on: '1998-10-01', ends_on: '1998-11-01') }
+
+    it 'finds the tour' do
+      expect(service.call[:tours]).to eq([ tour ])
+    end
+  end
+
   context 'with text-based term' do
     let(:term) { 'hood' }
     let!(:show_tag) { create(:show_tag, notes: "... blah #{term} ...") }

@@ -1,5 +1,5 @@
 module Tools
-  class GetAudioTrack < MCP::Tool
+  class GetAudioTrack < Base
     tool_name "get_audio_track"
 
     description Descriptions::BASE[:get_audio_track]
@@ -8,7 +8,7 @@ module Tools
 
     input_schema(
       properties: {
-        slug: { type: "string", description: "Track slug: 'YYYY-MM-DD/track-slug' (e.g., '1997-11-22/tweezer'). Omit for random." },
+        slug: { type: "string", description: "Track slug: 'YYYY-MM-DD/track-slug' (e.g., '1997-11-22/tweezer'). Required unless random is true." },
         random: { type: "boolean", description: "Set to true for a random audio track" }
       }
     )
@@ -37,12 +37,10 @@ module Tools
 
     class << self
       def call(slug: nil, random: false)
-        track = if random || slug.nil?
-          fetch_random_track
-        else
-          fetch_track(slug)
-        end
-        return error_response("Track not found") unless track
+        return missing_identifier_response("slug") unless random || slug
+
+        track = random ? fetch_random_track : fetch_track(slug)
+        return track_not_found_response(slug) unless track
 
         result = build_track_data(track)
         structured = Server::WIDGET_CLIENTS.include?(mcp_client) ? build_widget_data(track) : nil
@@ -96,6 +94,16 @@ module Tools
 
       private
 
+      def track_not_found_response(slug)
+        date = slug.to_s.split("/", 2).first
+        slugs = Track.joins(:show).merge(Show.published).where(shows: { date: ShowDateParser.call(date) }).pluck(:slug)
+        track_slug = slug.to_s.split("/", 2).second
+        candidates = suggest(track_slug, slugs).presence || slugs
+        return slug_not_found_response("Track", slug, []) if candidates.empty?
+
+        error_response("Track not found: '#{slug}'. Tracks that day: #{candidates.map { |c| "#{date}/#{c}" }.join(', ')}")
+      end
+
       def build_track_data(track)
         songs_track = track.songs_tracks.first
         song = track.songs.first
@@ -104,6 +112,7 @@ module Tools
           title: track.title,
           slug: track.slug,
           url: track.url,
+          mp3_url: track.mp3_url,
           date: track.show.date.iso8601,
           show_url: track.show.url,
           set: track.set,
@@ -228,14 +237,6 @@ module Tools
           track_count: playable.count,
           target_track_slug: "#{show.date}/#{target_track&.slug}"
         }
-      end
-
-      def error_response(message)
-        hint = "Try using 'search' to find tracks, or 'get_show' with a valid date to see available tracks."
-        MCP::Tool::Response.new(
-          [ { type: "text", text: "#{message}. #{hint}" } ],
-          error: true
-        )
       end
     end
   end

@@ -56,7 +56,11 @@ class Server
         version: "1.0.0",
         tools:,
         resources:,
-        configuration: MCP::Configuration.new(protocol_version: "2025-03-26")
+        configuration: MCP::Configuration.new(
+          protocol_version: "2025-03-26",
+          around_request: McpCallLogger.around_request(client),
+          exception_reporter: McpCallLogger.method(:report_exception)
+        )
       )
 
       if WIDGET_CLIENTS.include?(client)

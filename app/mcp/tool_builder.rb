@@ -10,12 +10,13 @@ module ToolBuilder
     base_schema = base_class.try(:input_schema_value)
     base_output_schema = base_class.try(:output_schema_value)
     base_annotations = base_class.try(:annotations_value)
+    returns_structured_content = !base_class.respond_to?(:openai_meta) || Server::WIDGET_CLIENTS.include?(client.to_sym)
 
     Class.new(base_class) do
       tool_name tool_name_str
       description desc
-      input_schema(base_schema) if base_schema.present?
-      output_schema(base_output_schema) if base_output_schema.present?
+      input_schema(base_schema.to_h.merge(additionalProperties: false))
+      output_schema(base_output_schema) if base_output_schema.present? && returns_structured_content
 
       if base_annotations.present?
         annotations(

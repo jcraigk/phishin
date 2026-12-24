@@ -310,10 +310,10 @@ RSpec.describe "MCP Controller" do
           expect(result["tracks"]).to be_an(Array)
         end
 
-        it "returns random playlist when no slug provided" do
+        it "returns random playlist when random is true" do
           post("/mcp", params: json_rpc_request(
             rpc_method: "tools/call",
-            params: { name: "get_playlist", arguments: {} }
+            params: { name: "get_playlist", arguments: { random: true } }
           ), headers:)
 
           expect(response).to have_http_status(:ok)

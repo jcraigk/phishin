@@ -63,7 +63,7 @@ RSpec.describe "Draft show visibility" do
   end
 
   it "excludes a draft show from MCP list_shows output" do
-    result = Tools::ListShows.fetch_shows(2024, nil, nil, nil, nil, "date", "asc", 50)
+    result = Tools::ListShows.call(year: 2024).structured_content
     dates = result[:shows].map { |s| s[:date] }
     expect(dates).to include("2024-01-01")
     expect(dates).not_to include("2024-01-02")
@@ -135,14 +135,18 @@ RSpec.describe "Draft show visibility" do
     end
 
     it "excludes draft shows from geographic state frequency counts" do
-      result = Tools::Stats.fetch_stats("geographic", { geo_type: "state_frequency" })
+      result = Tools::Stats.call(stat_type: "geographic", geo_type: "state_frequency").structured_content
       states = result[:states].map { |s| s[:state] }
       expect(states).not_to include("ZZ")
     end
 
     it "excludes draft-show tracks from song frequency counts" do
-      result = Tools::Stats.fetch_stats("song_frequency", { state: "ZZ" })
-      expect(result[:songs]).to be_empty
+      result = Tools::Stats.call(stat_type: "song_frequency").structured_content
+      expect(result[:songs].pluck(:times_played)).to eq([ 1 ])
+    end
+
+    it "treats a state with only draft shows as having none" do
+      expect(Tools::Stats.call(stat_type: "song_frequency", state: "ZZ").error?).to be true
     end
   end
 

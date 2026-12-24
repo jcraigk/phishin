@@ -27,6 +27,12 @@ class Track < ApplicationRecord
   after_destroy :decrement_tracks_with_audio_counter_caches
 
   scope :chronological, -> { joins(:show).order("shows.date") }
+  scope :played, -> {
+    joins(:show)
+      .merge(Show.published)
+      .where.not(set: %w[S P])
+      .where(exclude_from_stats: false)
+  }
   scope :tagged_with, ->(tag_slug) { joins(:tags).where(tags: { slug: tag_slug }) }
 
   def self.by_url(url)

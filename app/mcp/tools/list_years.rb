@@ -1,5 +1,5 @@
 module Tools
-  class ListYears < MCP::Tool
+  class ListYears < Base
     tool_name "list_years"
 
     description Descriptions::BASE[:list_years]
@@ -15,7 +15,7 @@ module Tools
     class << self
       def call
         result = fetch_years_data
-        MCP::Tool::Response.new([ { type: "text", text: result.to_json } ], structured_content: result)
+        success_response(result)
       end
 
       def fetch_years_data

@@ -17,6 +17,7 @@ module Descriptions
                     "display: Link playlist names to their URLs. Example: [My Favorite Jams](url)",
 
     get_playlist: "Get a playlist with track listing, show dates, and durations. " \
+                  "params: random=true for random; slug='playlist-slug' for specific. " \
                   "display: Link playlist name to playlist URL, track titles to track web URLs (use 'url', not 'mp3_url'). " \
                   "Format dates as 'Jul 4, 2023'. Show max 10 tracks. " \
                   "Example: | [Tweezer](track_url) | [Jul 4, 2023](show_url) |",
@@ -36,11 +37,12 @@ module Descriptions
     get_song: "Get a Phish song with performance history. " \
               "triggers: 'random song' or specific song by slug. " \
               "params: random=true for random; slug='song-slug' for specific. " \
+              "Narrow performances with year, venue_slug, tour_slug, or tag_slug (e.g., best 1997 versions: year=1997, sort_by='likes'). " \
               "display: Format dates as 'Jul 4, 2023'. Link tracks to web URLs (use 'url', not 'mp3_url').",
 
-    get_tour: "Get a Phish tour with date range and show count. " \
+    get_tour: "Get a Phish tour with date range and its list of shows. " \
               "params: random=true for random; slug='tour-slug' for specific. " \
-              "follow-up: Use list_shows with tour_slug to get shows on this tour. " \
+              "follow-up: Use get_show with a date for the full setlist. " \
               "display: Format dates as 'Jul 4, 2023'.",
 
     get_venue: "Get a venue with location, show count, and date range. " \
@@ -71,7 +73,7 @@ module Descriptions
                 "display: Link years to their URLs. Example: [1995](url)",
 
     search: "Case-insensitive substring search across shows, songs, venues, tours, tags, and playlists. " \
-            "note: For specific dates ('Halloween 95', 'NYE 99'), use get_show directly. " \
+            "note: For a specific show date, use get_show directly. " \
             "follow-up: Call get_show for full setlist and audio details. " \
             "display: Link dates to show URLs, titles to song URLs, names to venue URLs. " \
             "Format dates as 'Jul 4, 2023'. " \
@@ -110,7 +112,7 @@ module Descriptions
                 "Example: | [Jul 4, 2023](show_url) | [MSG](venue_url) |",
 
     search: "Case-insensitive substring search across shows, songs, venues, tours, tags, and playlists. " \
-            "note: For specific dates ('Halloween 95', 'NYE 99'), use get_show directly. " \
+            "note: For a specific show date, use get_show directly. " \
             "follow-up: Call get_show to display setlist widget. " \
             "display: Link dates to show URLs, titles to song URLs, names to venue URLs. " \
             "Format dates as 'Jul 4, 2023'."

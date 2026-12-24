@@ -1,5 +1,5 @@
 module Tools
-  class GetPlaylist < MCP::Tool
+  class GetPlaylist < Base
     tool_name "get_playlist"
 
     description Descriptions::BASE[:get_playlist]
@@ -8,7 +8,8 @@ module Tools
 
     input_schema(
       properties: {
-        slug: { type: "string", description: "Playlist slug (omit for random playlist)" }
+        slug: { type: "string", description: "Playlist slug. Required unless random is true." },
+        random: { type: "boolean", description: "Set to true for a random playlist (ignores slug)" }
       }
     )
 
@@ -35,15 +36,14 @@ module Tools
     end
 
     class << self
-      def call(slug: nil)
-        playlist = if slug
-          Playlist.published.includes(:user).find_by(slug:)
-        else
-          Playlist.published.includes(:user).order(Arel.sql("RANDOM()")).first
-        end
-        return error_response("Playlist not found") unless playlist
+      def call(slug: nil, random: false)
+        return missing_identifier_response("slug") unless random || slug
 
-        result = fetch_playlist_data(playlist, cache: slug.present?)
+        playlists = Playlist.published.includes(:user)
+        playlist = random ? playlists.order(Arel.sql("RANDOM()")).first : playlists.find_by(slug:)
+        return not_found_response(Playlist, slug, scope: Playlist.published) unless playlist
+
+        result = fetch_playlist_data(playlist, cache: !random)
         structured = Server::WIDGET_CLIENTS.include?(mcp_client) ? build_widget_data(playlist) : nil
 
         MCP::Tool::Response.new(
@@ -139,14 +139,6 @@ module Tools
       end
 
       private
-
-      def error_response(message)
-        hint = "Try using 'list_playlists' to browse available playlists, or 'search' to find playlists by name."
-        MCP::Tool::Response.new(
-          [ { type: "text", text: "#{message}. #{hint}" } ],
-          error: true
-        )
-      end
     end
   end
 end

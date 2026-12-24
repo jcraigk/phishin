@@ -62,7 +62,7 @@ module PerformanceAnalysis
 
       sql_template = <<~SQL
         WITH source_tracks AS (
-          SELECT t.id, t.show_id, t.position
+          SELECT t.id, t.show_id, t.set, t.position
           FROM tracks t
           INNER JOIN songs_tracks st ON st.track_id = t.id
           INNER JOIN shows s ON s.id = t.show_id
@@ -79,7 +79,8 @@ module PerformanceAnalysis
           FROM source_tracks src
           INNER JOIN tracks adj ON adj.show_id = src.show_id
             AND adj.position %{comparison} src.position
-            AND adj.set NOT IN ('S', 'P')
+            AND adj.set = src.set
+            AND adj.exclude_from_stats = FALSE
           ORDER BY src.id, adj.position %{order}
         )
         SELECT
@@ -105,7 +106,7 @@ module PerformanceAnalysis
 
       sql_template = <<~SQL
         WITH source_tracks AS (
-          SELECT t.id, t.show_id, t.position
+          SELECT t.id, t.show_id, t.set, t.position
           FROM tracks t
           INNER JOIN songs_tracks st ON st.track_id = t.id
           INNER JOIN shows s ON s.id = t.show_id
@@ -123,7 +124,8 @@ module PerformanceAnalysis
           FROM source_tracks src
           INNER JOIN tracks adj ON adj.show_id = src.show_id
             AND adj.position %{comparison} src.position
-            AND adj.set NOT IN ('S', 'P')
+            AND adj.set = src.set
+            AND adj.exclude_from_stats = FALSE
           ORDER BY src.id, adj.position %{order}
         ),
         transition_shows AS (
@@ -195,6 +197,7 @@ module PerformanceAnalysis
           SELECT
             t.id,
             t.show_id,
+            t.set,
             t.position,
             ROW_NUMBER() OVER (PARTITION BY t.show_id ORDER BY t.position) AS track_num
           FROM tracks t
@@ -211,6 +214,7 @@ module PerformanceAnalysis
           FROM ordered_tracks ot1
           INNER JOIN ordered_tracks ot2
             ON ot1.show_id = ot2.show_id
+            AND ot2.set = ot1.set
             AND ot2.track_num = ot1.track_num + 1
         ),
         transitions AS (
@@ -246,6 +250,7 @@ module PerformanceAnalysis
           SELECT
             t.id,
             t.show_id,
+            t.set,
             t.position,
             ROW_NUMBER() OVER (PARTITION BY t.show_id ORDER BY t.position) AS track_num
           FROM tracks t
@@ -263,6 +268,7 @@ module PerformanceAnalysis
           FROM ordered_tracks ot1
           INNER JOIN ordered_tracks ot2
             ON ot1.show_id = ot2.show_id
+            AND ot2.set = ot1.set
             AND ot2.track_num = ot1.track_num + 1
         ),
         transition_shows AS (

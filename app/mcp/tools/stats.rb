@@ -1,5 +1,14 @@
 module Tools
-  class Stats < MCP::Tool
+  class Stats < Base
+    PARAMS_BY_STAT_TYPE = {
+      "gaps" => %i[min_gap min_plays],
+      "transitions" => %i[song_slug direction],
+      "set_positions" => %i[song_slug position set year year_range tour_slug venue_slug state],
+      "geographic" => %i[geo_type state],
+      "co_occurrence" => %i[song_slug song_b_slug],
+      "song_frequency" => %i[song_slug year year_range tour_slug venue_slug state]
+    }.freeze
+
     tool_name "stats"
 
     description Descriptions::BASE[:stats]
@@ -12,13 +21,12 @@ module Tools
           type: "string",
           enum: %w[gaps transitions set_positions geographic co_occurrence song_frequency],
           description: "Which statistic to compute. This selects the analysis and determines which other " \
-                       "parameters apply; each parameter below notes the stat_type(s) it affects."
+                       "parameters apply; each parameter below notes the stat_type(s) that accept it, and others reject it."
         },
         song_slug: {
           type: "string",
           description: "Song slug. Required when stat_type is 'co_occurrence' (the primary song). " \
-                       "Optional for 'transitions' and 'set_positions' to scope results to one song. " \
-                       "Ignored by other stat_types."
+                       "Optional for 'transitions', 'set_positions', and 'song_frequency' to scope results to one song."
         },
         song_b_slug: {
           type: "string",
@@ -27,11 +35,11 @@ module Tools
         },
         venue_slug: {
           type: "string",
-          description: "Venue slug filter. Applies only to 'song_frequency'; ignored by other stat_types."
+          description: "Venue slug filter. Used by 'song_frequency' and 'set_positions'."
         },
         year: {
           type: "integer",
-          description: "Filter to a single year. Applies only to 'song_frequency'. " \
+          description: "Filter to a single year. Used by 'song_frequency' and 'set_positions'. " \
                        "Mutually exclusive with year_range; if both are given, year takes precedence."
         },
         year_range: {
@@ -39,17 +47,17 @@ module Tools
           items: { type: "integer" },
           minItems: 2,
           maxItems: 2,
-          description: "Inclusive year range as exactly two integers in ascending order: [start_year, end_year]. " \
-                       "Applies only to 'song_frequency'. Ignored when year is provided."
+          description: "Inclusive year range as exactly two integers: [start_year, end_year]. " \
+                       "Used by 'song_frequency' and 'set_positions'. Ignored when year is provided."
         },
         tour_slug: {
           type: "string",
-          description: "Tour slug filter. Applies only to 'song_frequency'; ignored by other stat_types."
+          description: "Tour slug filter. Used by 'song_frequency' and 'set_positions'."
         },
         state: {
           type: "string",
-          description: "Two-letter US state code. Required when stat_type is 'geographic' and geo_type is " \
-                       "'never_played'. Also acts as a filter for 'song_frequency'. Ignored by other stat_types."
+          description: "US state code or name (e.g., 'CO' or 'Colorado'). Required when stat_type is 'geographic' and geo_type is " \
+                       "'never_played' or 'state_debuts'. Also a filter for 'song_frequency' and 'set_positions'."
         },
         min_gap: {
           type: "integer",
@@ -62,7 +70,7 @@ module Tools
         position: {
           type: "string",
           enum: %w[opener closer encore],
-          description: "Set position filter. Used only by 'set_positions'."
+          description: "Set position filter. Used only by 'set_positions', which needs position, song_slug, or both."
         },
         set: {
           type: "string",
@@ -79,12 +87,9 @@ module Tools
           type: "string",
           enum: %w[state_frequency never_played state_debuts],
           description: "Geographic analysis type (default: state_frequency). Used only by 'geographic'. " \
-                       "'never_played' additionally requires state."
+                       "'never_played' and 'state_debuts' additionally require state."
         },
-        limit: {
-          type: "integer",
-          description: "Max results to return (default: 25). Set this to match how many results you intend to display."
-        }
+        limit: limit_property("results", default: 25)
       },
       required: [ "stat_type" ],
       allOf: [
@@ -94,9 +99,9 @@ module Tools
           then: { required: [ "song_slug" ] }
         },
         {
-          # the 'never_played' geographic report is scoped to a single state
+          # these geographic reports are scoped to a single state
           if: {
-            properties: { stat_type: { const: "geographic" }, geo_type: { const: "never_played" } },
+            properties: { stat_type: { const: "geographic" }, geo_type: { enum: %w[never_played state_debuts] } },
             required: [ "stat_type", "geo_type" ]
           },
           then: { required: [ "state" ] }
@@ -107,25 +112,40 @@ module Tools
     output_schema OutputSchemas::STATS
 
     class << self
-      def call(stat_type:, **options)
-        result = fetch_stats(stat_type, options.compact)
+      def call(stat_type:, limit: 25, **options)
+        filters = options.except(:server_context)
+        invalid = invalid_filter_response(stat_type, filters)
+        return invalid if invalid
 
-        if result[:error]
-          MCP::Tool::Response.new([ { type: "text", text: "Error: #{result[:error]}" } ], error: true)
-        else
-          MCP::Tool::Response.new([ { type: "text", text: result.to_json } ], structured_content: result)
+        filters[:state] = UsStates.code_for(filters[:state]) || filters[:state] if filters[:state]
+        return error_response("No shows found in state '#{filters[:state]}'. Use a US state code or name.") if unknown_state?(filters[:state])
+
+        result = fetch_stats(stat_type, { **filters, limit: })
+        result[:error] ? error_response(result[:error]) : success_response(result)
+      end
+
+      private
+
+      def invalid_filter_response(stat_type, filters)
+        accepted = PARAMS_BY_STAT_TYPE.fetch(stat_type)
+        rejected = filters.keys - accepted
+        if rejected.any?
+          return error_response("#{stat_type} does not accept #{rejected.join(', ')}. It accepts: #{[ *accepted, :limit ].join(', ')}.")
         end
+
+        unknown_filter_response(Venue => filters[:venue_slug], Tour => filters[:tour_slug], Song => filters[:song_slug]) ||
+          unknown_filter_response(Song => filters[:song_b_slug])
+      end
+
+      def unknown_state?(state)
+        state && !Show.published.joins(:venue).exists?(venues: { state: })
       end
 
       def fetch_stats(stat_type, filters)
         cache_key = McpHelpers.cache_key_for_collection("stats/#{stat_type}", filters)
 
         Rails.cache.fetch(cache_key) do
-          PerformanceAnalysisService.call(
-            analysis_type: stat_type,
-            filters:,
-            log_call: true
-          )
+          PerformanceAnalysisService.call(analysis_type: stat_type, filters:)
         end
       end
     end

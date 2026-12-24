@@ -77,9 +77,7 @@ class SearchService < ApplicationService
   end
 
   def date
-    @date ||= Chronic.parse(term).to_s
-  rescue StandardError
-    nil
+    @date ||= ShowDateParser.call(term).to_s
   end
 
   def term_is_date?
@@ -186,9 +184,13 @@ class SearchService < ApplicationService
   end
 
   def tours
-    Tour.where("name ILIKE :term OR slug ILIKE :term", term: "%#{term}%")
+    Tour.where("name ILIKE :term OR slug ILIKE :term OR name ILIKE ALL (ARRAY[:words])", term: "%#{term}%", words: term_words)
         .order(starts_on: :desc)
         .limit(LIMIT)
+  end
+
+  def term_words
+    term.split.map { |word| "%#{word}%" }.presence || [ "%#{term}%" ]
   end
 
   def apply_audio_status_filter(relation, table_prefix = nil)

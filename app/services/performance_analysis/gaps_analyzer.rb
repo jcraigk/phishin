@@ -4,21 +4,16 @@ module PerformanceAnalysis
       min_gap = filters[:min_gap] || 20
       min_plays = filters[:min_plays] || 2
 
-      song_gaps = Song.joins(tracks: :show)
+      song_gaps = Song.with_times_played
+                      .joins(tracks: :show)
                       .where.not(tracks: { set: EXCLUDED_SETS })
                       .where.not(songs: { slug: EXCLUDED_SONGS })
                       .where(tracks: { exclude_from_stats: false })
                       .where(shows: { published: true })
                       .where("shows.performance_gap_value > 0")
-                      .where("songs.tracks_count >= ?", min_plays)
-                      .group("songs.id", "songs.title", "songs.slug", "songs.tracks_count")
-                      .select(
-                        "songs.id",
-                        "songs.title",
-                        "songs.slug",
-                        "songs.tracks_count",
-                        "MAX(shows.date) as last_played"
-                      )
+                      .where("plays.times_played >= ?", min_plays)
+                      .group("songs.id", "plays.times_played")
+                      .select("MAX(shows.date) as last_played")
 
       latest_show = Show.published.where("performance_gap_value > 0").order(date: :desc).first
       return { songs: [], latest_show_date: nil } unless latest_show
@@ -40,7 +35,7 @@ module PerformanceAnalysis
           last_played: last_played_date,
           last_played_track_url: last_track ? McpHelpers.track_url(last_played_date, last_track.slug) : nil,
           gap: shows_since,
-          times_played: song_data.tracks_count
+          times_played: song_data.times_played
         }
       end.compact.sort_by { |r| -r[:gap] }.first(limit)
 

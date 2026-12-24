@@ -1,5 +1,5 @@
 module Tools
-  class ListVenues < MCP::Tool
+  class ListVenues < Base
     tool_name "list_venues"
 
     description Descriptions::BASE[:list_venues]
@@ -21,34 +21,34 @@ module Tools
           enum: %w[asc desc],
           description: "Sort order: asc (default for name) or desc (default for shows_count)"
         },
-        limit: { type: "integer", description: "Max venues to return (default: 50)" }
+        limit: limit_property("venues", default: 50),
+        offset: offset_property("venues")
       }
     )
 
     output_schema OutputSchemas::LIST_VENUES
 
     class << self
-      def call(city: nil, state: nil, country: nil, sort_by: "name", sort_order: nil, limit: 50)
+      def call(city: nil, state: nil, country: nil, sort_by: "name", sort_order: nil, limit: 50, offset: 0)
         sort_order ||= sort_by == "shows_count" ? "desc" : "asc"
 
-        result = fetch_venues(city, state, country, sort_by, sort_order, limit)
-        MCP::Tool::Response.new([ { type: "text", text: result.to_json } ], structured_content: result)
+        result = fetch_venues(city, state, country, sort_by, sort_order, limit, offset)
+        success_response(result)
       end
 
-      def fetch_venues(city, state, country, sort_by, sort_order, limit)
+      def fetch_venues(city, state, country, sort_by, sort_order, limit, offset)
         cache_key = McpHelpers.cache_key_for_collection("venues", {
-          city:, state:, country:, sort_by:, sort_order:, limit:
+          city:, state:, country:, sort_by:, sort_order:, limit:, offset:
         })
 
         Rails.cache.fetch(cache_key) do
           venues = Venue.all
 
           venues = venues.where("city ILIKE ?", "%#{city}%") if city
-          venues = venues.where("state ILIKE ?", "%#{state}%") if state
+          venues = apply_state_filter(venues, state) if state
           venues = venues.where("country ILIKE ?", "%#{country}%") if country
 
-          venues = apply_sort(venues, sort_by, sort_order)
-          venues = venues.limit(limit) if limit
+          venues, page = page_of(apply_sort(venues, sort_by, sort_order), limit, offset)
 
           venue_list = venues.map do |venue|
             {
@@ -64,7 +64,7 @@ module Tools
           end
 
           {
-            total: venue_list.size,
+            **page,
             filters: { city:, state:, country: }.compact,
             venues: venue_list
           }
@@ -73,14 +73,19 @@ module Tools
 
       private
 
+      def apply_state_filter(venues, state)
+        code = UsStates.code_for(state)
+        code ? venues.where(state: code) : venues.where("state ILIKE ?", "%#{state}%")
+      end
+
       def apply_sort(scope, sort_by, sort_order)
         direction = sort_order == "asc" ? :asc : :desc
 
         case sort_by
         when "shows_count"
-          scope.order(shows_count: direction)
+          scope.order(shows_count: direction, id: :asc)
         else
-          scope.order(name: direction)
+          scope.order(name: direction, id: :asc)
         end
       end
     end

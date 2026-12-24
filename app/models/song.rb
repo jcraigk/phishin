@@ -26,6 +26,15 @@ class Song < ApplicationRecord
     }
   )
 
+  scope :with_times_played, -> {
+    plays = Track.played
+                 .joins(:songs_tracks)
+                 .group("songs_tracks.song_id")
+                 .select("songs_tracks.song_id, COUNT(DISTINCT tracks.id) AS times_played")
+    with(plays:)
+      .joins("LEFT JOIN plays ON plays.song_id = songs.id")
+      .select("songs.*, COALESCE(plays.times_played, 0) AS times_played")
+  }
   scope :title_starting_with, lambda { |char|
     where("LOWER(title) SIMILAR TO ?", "#{char == '#' ? '[0-9]' : char.downcase}%")
   }

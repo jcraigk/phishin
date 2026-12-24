@@ -1,5 +1,5 @@
 module Tools
-  class ListShows < MCP::Tool
+  class ListShows < Base
     tool_name "list_shows"
 
     description Descriptions::BASE[:list_shows]
@@ -23,7 +23,8 @@ module Tools
           enum: %w[asc desc],
           description: "Sort order: asc (default for date) or desc"
         },
-        limit: { type: "integer", description: "Max shows to return (default: 50)" }
+        limit: limit_property("shows", default: 50),
+        offset: offset_property("shows")
       }
     )
 
@@ -38,59 +39,51 @@ module Tools
         venue_slug: nil,
         sort_by: "date",
         sort_order: nil,
-        limit: 50
+        limit: 50,
+        offset: 0
       )
-        has_filter = year || start_date || end_date || tour_slug || venue_slug
-        return error_response("At least one filter required: year, start_date, end_date, tour_slug, or venue_slug") unless has_filter
+        filters = { year:, start_date:, end_date:, tour_slug:, venue_slug: }.compact
+        return error_response("At least one filter required: year, start_date, end_date, tour_slug, or venue_slug") if filters.empty?
+
+        invalid = %i[start_date end_date].find { |key| filters[key] && !iso_date?(filters[key]) }
+        return error_response("#{invalid} must be a valid date in YYYY-MM-DD format") if invalid
+
+        unknown_filter = unknown_filter_response(Venue => venue_slug, Tour => tour_slug)
+        return unknown_filter if unknown_filter
 
         sort_order ||= sort_by == "date" ? "asc" : "desc"
+        result = fetch_shows(filters, sort_by, sort_order, limit, offset)
+        return error_response("No shows found") if result[:total].zero?
 
-        result = fetch_shows(year, start_date, end_date, tour_slug, venue_slug, sort_by, sort_order, limit)
-        return error_response("No shows found") unless result
-
-        MCP::Tool::Response.new([ { type: "text", text: result.to_json } ], structured_content: result)
-      end
-
-      def fetch_shows(year, start_date, end_date, tour_slug, venue_slug, sort_by, sort_order, limit)
-        if sort_by == "random"
-          build_shows_result(year, start_date, end_date, tour_slug, venue_slug, sort_by, sort_order, limit)
-        else
-          cache_key = McpHelpers.cache_key_for_collection("shows", {
-            year:, start_date:, end_date:, tour_slug:, venue_slug:, sort_by:, sort_order:, limit:
-          })
-
-          Rails.cache.fetch(cache_key) do
-            build_shows_result(year, start_date, end_date, tour_slug, venue_slug, sort_by, sort_order, limit)
-          end
-        end
-      end
-
-      def build_shows_result(year, start_date, end_date, tour_slug, venue_slug, sort_by, sort_order, limit)
-        shows = build_query(year, start_date, end_date, tour_slug, venue_slug)
-        return nil if shows.empty?
-
-        shows = apply_sort(shows, sort_by, sort_order)
-        shows = shows.limit(limit) if limit
-
-        show_list = shows.map { |show| build_show_data(show) }
-
-        {
-          total: show_list.size,
-          filters: { year:, start_date:, end_date:, tour_slug:, venue_slug: }.compact,
-          shows: show_list
-        }
+        success_response(result)
       end
 
       private
 
-      def build_query(year, start_date, end_date, tour_slug, venue_slug)
+      def iso_date?(value)
+        Date.strptime(value, "%Y-%m-%d").present?
+      rescue Date::Error
+        false
+      end
+
+      def fetch_shows(filters, sort_by, sort_order, limit, offset)
+        cache_key = McpHelpers.cache_key_for_collection("shows", { **filters, sort_by:, sort_order:, limit:, offset: })
+
+        cache_unless_random(sort_by, cache_key) do
+          shows, page = page_of(apply_sort(build_query(**filters), sort_by, sort_order), limit, offset)
+
+          { **page, filters:, shows: shows.map { |show| build_show_data(show) } }
+        end
+      end
+
+      def build_query(year: nil, start_date: nil, end_date: nil, tour_slug: nil, venue_slug: nil)
         shows = Show.published.includes(:venue, :tour)
 
         shows = shows.where("EXTRACT(YEAR FROM date) = ?", year) if year
         shows = shows.where("date >= ?", start_date) if start_date
         shows = shows.where("date <= ?", end_date) if end_date
-        shows = apply_tour_filter(shows, tour_slug) if tour_slug
-        shows = apply_venue_filter(shows, venue_slug) if venue_slug
+        shows = shows.where(tour_id: Tour.where(slug: tour_slug)) if tour_slug
+        shows = shows.where(venue_id: Venue.where(slug: venue_slug)) if venue_slug
 
         shows
       end
@@ -110,35 +103,19 @@ module Tools
         }
       end
 
-      def apply_tour_filter(shows, tour_slug)
-        tour = Tour.find_by(slug: tour_slug)
-        return shows.none unless tour
-        shows.where(tour_id: tour.id)
-      end
-
-      def apply_venue_filter(shows, venue_slug)
-        venue = Venue.find_by(slug: venue_slug)
-        return shows.none unless venue
-        shows.where(venue_id: venue.id)
-      end
-
       def apply_sort(scope, sort_by, sort_order)
         direction = sort_order == "asc" ? :asc : :desc
 
         case sort_by
         when "likes"
-          scope.order(likes_count: direction)
+          scope.order(likes_count: direction, id: :asc)
         when "duration"
-          scope.order(duration: direction)
+          scope.order(duration: direction, id: :asc)
         when "random"
           scope.order(Arel.sql("RANDOM()"))
         else
           scope.order(date: direction)
         end
-      end
-
-      def error_response(message)
-        MCP::Tool::Response.new([ { type: "text", text: "Error: #{message}" } ], error: true)
       end
     end
   end

@@ -1,5 +1,5 @@
 module Tools
-  class Search < MCP::Tool
+  class Search < Base
     MAX_QUERY_LENGTH = 200
 
     tool_name "search"
@@ -11,7 +11,7 @@ module Tools
     input_schema(
       properties: {
         query: { type: "string", description: "Search query (2-200 characters)" },
-        limit: { type: "integer", description: "Max results per category (default: 25)" }
+        limit: limit_property("results per category", default: 25)
       },
       required: [ "query" ]
     )
@@ -25,7 +25,7 @@ module Tools
 
         results = fetch_search_results(query, limit)
 
-        MCP::Tool::Response.new([ { type: "text", text: results.to_json } ], structured_content: results)
+        success_response(results)
       end
 
       def fetch_search_results(query, limit)
@@ -37,7 +37,7 @@ module Tools
           results = {
             query:,
             shows: serialize_shows(raw, limit),
-            songs: raw[:songs]&.first(limit)&.map { |s| serialize_song(s) } || [],
+            songs: serialize_songs(raw, limit),
             venues: raw[:venues]&.first(limit)&.map { |v| serialize_venue(v) } || [],
             tours: raw[:tours]&.first(limit)&.map { |t| serialize_tour(t) } || [],
             tags: raw[:tags]&.first(limit)&.map { |t| serialize(t, :name, :slug, :description, :shows_count, :tracks_count) } || [],
@@ -72,14 +72,20 @@ module Tools
         }
       end
 
-      def serialize_song(song)
+      def serialize_songs(raw, limit)
+        songs = raw[:songs].to_a.first(limit)
+        times_played = Song.with_times_played.where(id: songs).to_h { |song| [ song.id, song.times_played ] }
+        songs.map { |song| serialize_song(song, times_played[song.id]) }
+      end
+
+      def serialize_song(song, times_played)
         {
           title: song.title,
           slug: song.slug,
           url: song.url,
           original: song.original,
           artist: song.artist,
-          tracks_count: song.tracks_count
+          times_played:
         }
       end
 
@@ -129,10 +135,6 @@ module Tools
 
       def serialize(obj, *attrs)
         attrs.to_h { |a| [ a, obj.public_send(a) ] }
-      end
-
-      def error_response(message)
-        MCP::Tool::Response.new([ { type: "text", text: "Error: #{message}" } ], error: true)
       end
     end
   end

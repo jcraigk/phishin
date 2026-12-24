@@ -45,6 +45,8 @@ The OpenAI and Anthropic endpoints include enhanced tool descriptions and intera
 
 ## Tools
 
+Paged tools return `total` (all matches), `offset`, and `has_more`.
+
 ### list_years
 
 List all years/eras when Phish performed, with show counts. Eras: 1.0 (1983-2000), 2.0 (2002-2004), 3.0 (2009-2020), 4.0 (2021+).
@@ -76,7 +78,8 @@ Browse shows by year, date range, tour, or venue. Returns shows without full set
 | `venue_slug` | string | no | Filter by venue slug (e.g., `madison-square-garden`) |
 | `sort_by` | string | no | `date` (default), `likes`, `duration`, or `random` |
 | `sort_order` | string | no | `asc` (default for date) or `desc` |
-| `limit` | integer | no | Max shows to return (default: 50) |
+| `limit` | integer | no | Max shows to return (default: 50, max: 250) |
+| `offset` | integer | no | Number of shows to skip, for paging |
 
 At least one filter is required: `year`, `start_date`, `end_date`, `tour_slug`, or `venue_slug`.
 
@@ -92,7 +95,8 @@ List Phish songs with optional filtering and sorting.
 | `sort_by` | string | no | `name` (default) or `times_played` |
 | `sort_order` | string | no | `asc` (default for name) or `desc` (default for times_played) |
 | `min_plays` | integer | no | Minimum number of performances |
-| `limit` | integer | no | Max songs to return (default: 50) |
+| `limit` | integer | no | Max songs to return (default: 50, max: 250) |
+| `offset` | integer | no | Number of songs to skip, for paging |
 
 ---
 
@@ -107,7 +111,8 @@ List Phish venues with optional geographic filtering.
 | `country` | string | no | Filter by country (e.g., `USA`, `Germany`) |
 | `sort_by` | string | no | `name` (default) or `shows_count` |
 | `sort_order` | string | no | `asc` (default for name) or `desc` (default for shows_count) |
-| `limit` | integer | no | Max venues to return (default: 50) |
+| `limit` | integer | no | Max venues to return (default: 50, max: 250) |
+| `offset` | integer | no | Number of venues to skip, for paging |
 
 ---
 
@@ -119,7 +124,8 @@ List user-created playlists with optional sorting.
 |---|---|---|---|
 | `sort_by` | string | no | `name`, `likes_count` (default), `tracks_count`, `duration`, `updated_at`, or `random` |
 | `sort_order` | string | no | `asc` or `desc` (default) |
-| `limit` | integer | no | Max playlists to return (default: 50) |
+| `limit` | integer | no | Max playlists to return (default: 50, max: 250) |
+| `offset` | integer | no | Number of playlists to skip, for paging |
 
 ---
 
@@ -137,7 +143,7 @@ Get a Phish show with full setlist, venue, tags, and song gap information.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `date` | string | no | Show date (YYYY-MM-DD). Omit for random show. |
+| `date` | string | no | Show date (YYYY-MM-DD). Required unless `random` is true. |
 | `random` | boolean | no | Set to `true` for a random show (ignores date) |
 
 ---
@@ -148,11 +154,16 @@ Get a Phish song with performance history.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `slug` | string | no | Song slug (e.g., `tweezer`, `you-enjoy-myself`). Omit for random. |
+| `slug` | string | no | Song slug (e.g., `tweezer`, `you-enjoy-myself`). Required unless `random` is true. |
 | `random` | boolean | no | Set to `true` for a random song (ignores slug) |
 | `sort_by` | string | no | Sort performances by `date` (default), `likes`, `duration`, or `random` |
 | `sort_order` | string | no | `asc` or `desc` (default) |
-| `limit` | integer | no | Max performances to return (default: 25) |
+| `year` | integer | no | Only performances from this year |
+| `venue_slug` | string | no | Only performances at this venue |
+| `tour_slug` | string | no | Only performances on this tour |
+| `tag_slug` | string | no | Only performances with this tag (e.g., `jamcharts`) |
+| `limit` | integer | no | Max performances to return (default: 25, max: 250) |
+| `offset` | integer | no | Number of performances to skip, for paging |
 
 ---
 
@@ -162,18 +173,18 @@ Get a song performance with a streamable audio URL.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `slug` | string | no | Track slug: `YYYY-MM-DD/track-slug` (e.g., `1997-11-22/tweezer`). Omit for random. |
+| `slug` | string | no | Track slug: `YYYY-MM-DD/track-slug` (e.g., `1997-11-22/tweezer`). Required unless `random` is true. |
 | `random` | boolean | no | Set to `true` for a random audio track |
 
 ---
 
 ### get_tour
 
-Get a Phish tour with date range and show count.
+Get a Phish tour with date range and its list of shows.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `slug` | string | no | Tour slug (e.g., `fall-tour-1997`). Omit for random. |
+| `slug` | string | no | Tour slug (e.g., `fall-tour-1997`). Required unless `random` is true. |
 | `random` | boolean | no | Set to `true` for a random tour (ignores slug) |
 
 ---
@@ -184,7 +195,7 @@ Get a venue with location, show count, and date range.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `slug` | string | no | Venue slug (e.g., `madison-square-garden`). Omit for random. |
+| `slug` | string | no | Venue slug (e.g., `madison-square-garden`). Required unless `random` is true. |
 | `random` | boolean | no | Set to `true` for a random venue (ignores slug) |
 
 ---
@@ -199,7 +210,8 @@ Get shows or tracks associated with a specific tag.
 | `type` | string | **yes** | `show` for tagged shows, `track` for tagged tracks |
 | `sort_by` | string | no | `date` (default), `likes`, `duration` (tracks only), or `random` |
 | `sort_order` | string | no | `asc` or `desc` (default) |
-| `limit` | integer | no | Max items to return (default: 25) |
+| `limit` | integer | no | Max items to return (default: 25, max: 250) |
+| `offset` | integer | no | Number of items to skip, for paging |
 
 ---
 
@@ -209,7 +221,8 @@ Get a playlist with track listing, show dates, and durations.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `slug` | string | no | Playlist slug. Omit for a random playlist. |
+| `slug` | string | no | Playlist slug. Required unless `random` is true. |
+| `random` | boolean | no | Set to `true` for a random playlist (ignores slug) |
 
 ---
 
@@ -220,7 +233,7 @@ Case-insensitive substring search across shows, songs, venues, tours, tags, and 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `query` | string | **yes** | Search query (2-200 characters) |
-| `limit` | integer | no | Max results per category (default: 25) |
+| `limit` | integer | no | Max results per category (default: 25, max: 250) |
 
 ---
 
@@ -237,23 +250,25 @@ Statistical analysis covering gaps (bustouts), transitions, set positions, geogr
 | `year` | integer | no | Filter to specific year |
 | `year_range` | integer[] | no | Filter to year range `[start, end]` |
 | `tour_slug` | string | no | Filter to specific tour |
-| `state` | string | no | US state code for geographic analysis (e.g., `CO`) |
+| `state` | string | no | US state code or name (e.g., `CO` or `Colorado`) |
 | `min_gap` | integer | no | Minimum show gap for bustout queries |
 | `min_plays` | integer | no | Minimum times played to include (default: 2) |
 | `position` | string | no | `opener`, `closer`, or `encore` |
 | `set` | string | no | Set number: `1`, `2`, `3`, or `4` (default: 1 for openers, 2 for closers) |
 | `direction` | string | no | Transition direction: `before` or `after` |
 | `geo_type` | string | no | `state_frequency`, `never_played`, or `state_debuts` |
-| `limit` | integer | no | Max results to return (default: 25) |
+| `limit` | integer | no | Max results to return (default: 25, max: 250) |
 
 #### stat_type usage
 
 - **gaps** — Find songs with long gaps since last performance (bustout candidates). Use `min_gap` and `min_plays` to filter.
-- **transitions** — Find which songs commonly precede or follow a given song. Requires `song_slug` and `direction`.
-- **set_positions** — Find the most common openers, closers, or encores for a given set. Requires `position`; optionally specify `set`.
-- **geographic** — Analyze geographic patterns. Requires `geo_type`. Use `state` with `never_played` to find songs unplayed in a state.
+- **transitions** — Find which songs commonly precede or follow a given song. Use `song_slug` and `direction`. Only songs in the same set count.
+- **set_positions** — Find the most common openers, closers, or encores for a given set. Provide `position`, `song_slug`, or both; optionally specify `set` and the `song_frequency` filters.
+- **geographic** — Analyze geographic patterns. Use `state` with `never_played` to find songs unplayed in a state, or with `state_debuts` for songs first played there.
 - **co_occurrence** — Find songs that frequently appear in the same show as a given song. Requires `song_slug`.
-- **song_frequency** — Find most-played songs filtered by `year`, `venue_slug`, or `tour_slug`.
+- **song_frequency** — Find most-played songs filtered by `year`, `year_range`, `venue_slug`, `tour_slug`, `state`, or `song_slug`.
+
+Parameters that a `stat_type` does not use are rejected with an error listing the ones it accepts.
 
 ---
 
@@ -364,7 +379,7 @@ Call the `list_tags` tool to show all available tags with their show and track c
 Show me the setlist from Nov 22, 1997.
 
 **Explicit Prompt:**
-Call the `get_show` tool with date set to "1997-11-22" to show the famous Denver show.
+Call the `get_show` tool with date set to "1997-11-22" to show the famous Hampton show.
 
 ---
 
@@ -469,7 +484,7 @@ Call the `get_tag` tool with slug set to "jamcharts", type set to "track", sort_
 Show me a random user playlist.
 
 **Explicit Prompt:**
-Call the `get_playlist` tool with no parameters to get a random playlist.
+Call the `get_playlist` tool with random set to true.
 
 ---
 
