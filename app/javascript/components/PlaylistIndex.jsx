@@ -28,6 +28,7 @@ import { formatNumber } from "./helpers/utils";
 import LayoutWrapper from "./layout/LayoutWrapper";
 import Playlists from "./Playlists";
 import Pagination from "./controls/Pagination";
+import SearchInput from "./controls/SearchInput";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faSearch, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { paginationHelper } from "./helpers/pagination";
@@ -77,20 +78,9 @@ const PlaylistIndex = () => {
     </button>
   );
 
-  const handleSearchChange = (event) => {
-    setSearchTerm(event.target.value);
-  };
-
   const handleSearchSubmit = () => {
     if (!searchTerm) return;
     navigate(`/search?term=${encodeURIComponent(searchTerm)}&scope=playlists`);
-  };
-
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      handleSearchSubmit();
-    }
   };
 
   const sidebarContent = (
@@ -133,13 +123,12 @@ const PlaylistIndex = () => {
 
       <div className="mt-6 hidden-mobile">
         <hr />
-        <input
+        <SearchInput
           id="search"
-          className="input"
-          type="text"
           value={searchTerm}
-          onChange={handleSearchChange}
-          onKeyDown={handleKeyDown}
+          onChange={setSearchTerm}
+          onSearch={handleSearchSubmit}
+          scope="playlists"
           placeholder="Search playlists"
         />
         <button className="button mt-4" onClick={handleSearchSubmit}>

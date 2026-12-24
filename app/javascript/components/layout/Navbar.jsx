@@ -4,6 +4,7 @@ import logo from "../../images/logo-full.png";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faQuestionCircle, faBook, faTags, faAddressBook, faUserShield, faFileContract, faCalendar, faMicrophone, faMapMarkerAlt, faAward, faCalendarDay, faSearch, faAngleDown, faRecordVinyl, faGuitar, faChevronDown, faCircleXmark, faRightToBracket, faGear, faClipboardList, faListCheck, faListOl, faDiceFive, faLandmark, faRss, faSquareCheck, faSquare } from "@fortawesome/free-solid-svg-icons";
 import { useAudioFilter } from "../contexts/AudioFilterContext";
+import SearchInput from "../controls/SearchInput";
 
 const Navbar = ({ user, handleLogout }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -57,12 +58,16 @@ const Navbar = ({ user, handleLogout }) => {
     setIsUserDropdownOpen(false);
   };
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
+  const runSearch = () => {
     if (searchTerm) {
       navigate(`/search?term=${encodeURIComponent(searchTerm)}`);
       closeMenus();
     }
+  };
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    runSearch();
   };
 
   const staticLinks = [
@@ -234,14 +239,14 @@ const Navbar = ({ user, handleLogout }) => {
 
               <div className="navbar-item">
                 <form onSubmit={handleSearchSubmit} className="control has-icons-left">
-                  <input
+                  <SearchInput
                     id="nav-search"
-                    className="input search-term"
-                    type="text"
+                    className="search-term"
                     placeholder="SEARCH"
                     value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    autoCapitalize="off"
+                    onChange={setSearchTerm}
+                    onSearch={runSearch}
+                    onSelect={closeMenus}
                   />
                   <span className="icon is-left">
                     <FontAwesomeIcon icon={faSearch} />

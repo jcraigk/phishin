@@ -28,6 +28,22 @@ RSpec.describe "API v2 Search" do
     track_tag
   end
 
+  def create_tagged_show(date)
+    show = create(:show, date:, venue: create(:venue), tour:)
+    create(:show_tag, show:, tag: create(:tag), notes: "Page on keytar")
+    2.times do |i|
+      track = create(:track, show:, position: i + 1, songs: [ create(:song) ])
+      create(:track_tag, track:, tag:, notes: "keytar")
+    end
+  end
+
+  def count_queries(&)
+    count = 0
+    counter = ->(*, payload) { count += 1 unless payload[:name].in?(%w[SCHEMA TRANSACTION]) }
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &)
+    count
+  end
+
   describe "GET /search" do
     context "when searching by term" do
       it "returns search results for venues" do
@@ -71,6 +87,34 @@ RSpec.describe "API v2 Search" do
         expect(json[:venues]).to eq([])
         expect(json[:exact_show]).to be_nil
         expect(json[:songs]).to eq([])
+      end
+
+      it "runs the same number of queries no matter how many shows match" do
+        create_tagged_show("1995-12-31")
+        single = count_queries { get_api_authed(user, "/search/keytar") }
+        %w[1996-12-31 1997-12-31].each { |date| create_tagged_show(date) }
+        expect(count_queries { get_api_authed(user, "/search/keytar") }).to eq(single)
+      end
+
+      it "serves repeat searches from the cache without querying again" do
+        allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+        create_tagged_show("1995-12-31")
+        get_api("/search/keytar")
+        first_body = response.body
+        queries = count_queries { get_api("/search/keytar") }
+        expect([ response.body, queries ]).to eq([ first_body, 0 ])
+      end
+
+      it "includes each show's tracks by default" do
+        create_tagged_show("1995-12-31")
+        get_api("/search/1995-12-31")
+        expect(JSON.parse(response.body).dig("exact_show", "tracks").size).to eq(2)
+      end
+
+      it "leaves out each show's tracks on request" do
+        create_tagged_show("1995-12-31")
+        get_api("/search/1995-12-31", params: { exclude_show_tracks: true })
+        expect(JSON.parse(response.body)["exact_show"]).not_to have_key("tracks")
       end
 
       it "returns a 400 error when the term is too short" do

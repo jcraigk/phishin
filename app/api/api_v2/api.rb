@@ -13,6 +13,7 @@ class ApiV2::Api < ApiV2::Base
   mount ApiV2::Playlists
   mount ApiV2::Reports
   mount ApiV2::Search
+  mount ApiV2::SearchSuggestions
   mount ApiV2::Shows
   mount ApiV2::Songs
   mount ApiV2::Tags
@@ -69,6 +70,10 @@ class ApiV2::Api < ApiV2::Base
       {
         name: "search",
         description: "Search across shows, songs, venues, tours, and tags"
+      },
+      {
+        name: "search_suggestions",
+        description: "Auto-complete suggestions for partly typed search terms"
       },
       {
         name: "shows",
