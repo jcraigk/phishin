@@ -39,6 +39,13 @@ songs: [ songs[0], songs[1] ])
   end
 
   describe "GET /tracks" do
+    it "lists a track's songs in the order they were added" do
+      tracks[3].songs_tracks.order(:id).first.update_column(:previous_performance_gap, 5)
+      get_api("/tracks", params: { song_slug: "song-2", sort: "id:desc" })
+      titles = JSON.parse(response.body)["tracks"].first["songs"].pluck("title")
+      expect(titles).to eq([ "Song 1", "Song 2" ])
+    end
+
     context "with no filters" do
       it "returns paginated tracks sorted by id in ascending order" do
         get_api_authed(user, "/tracks", params: { page: 1, per_page: 2 })

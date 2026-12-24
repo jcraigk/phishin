@@ -1,27 +1,10 @@
 class ApiV2::Search < ApiV2::Base
-  COVER_ART_PRELOAD = { cover_art_attachment: { blob: { variant_records: { image_attachment: :blob } } } }.freeze
-  VENUE_PRELOADS = [ :venue_renames, { map_snapshot_attachment: :blob } ].freeze
-  TRACK_PRELOADS = [
-    { mp3_audio_attachment: :blob },
-    { png_waveform_attachment: :blob },
-    { track_tags: :tag },
-    :songs,
-    :songs_tracks
-  ].freeze
-  SHOW_PRELOADS = [
-    :tour,
-    { venue: VENUE_PRELOADS },
-    { album_cover_attachment: :blob },
-    { album_zip_attachment: :blob },
-    COVER_ART_PRELOAD,
-    { show_tags: :tag }
-  ].freeze
   RESULT_PRELOADS = {
-    exact_show: SHOW_PRELOADS,
-    other_shows: SHOW_PRELOADS,
-    tracks: [ *TRACK_PRELOADS, { show: SHOW_PRELOADS } ],
-    venues: VENUE_PRELOADS,
-    playlists: [ :user, { cover_art_track: { show: COVER_ART_PRELOAD } } ]
+    exact_show: ApiV2::Preloads::SHOW,
+    other_shows: ApiV2::Preloads::SHOW,
+    tracks: ApiV2::Preloads::TRACK_WITH_SHOW,
+    venues: ApiV2::Preloads::VENUE,
+    playlists: ApiV2::Preloads::PLAYLIST
   }.freeze
 
   resource :search do
@@ -61,7 +44,7 @@ class ApiV2::Search < ApiV2::Base
         exclude_tracks: params[:exclude_show_tracks],
         liked_track_ids: fetch_liked_track_ids(results[:tracks]),
         liked_show_ids: fetch_liked_show_ids(all_matched_shows),
-        liked_playlists_ids: fetch_liked_playlist_ids(results[:playlists])
+        liked_playlist_ids: fetch_liked_playlist_ids(results[:playlists])
     end
   end
 
@@ -83,7 +66,7 @@ class ApiV2::Search < ApiV2::Base
       end
       unless exclude_show_tracks
         shows = [ loaded[:exact_show], *loaded[:other_shows] ].compact
-        preload_associations(shows, { tracks: TRACK_PRELOADS })
+        preload_associations(shows, { tracks: ApiV2::Preloads::TRACK })
       end
       loaded
     end

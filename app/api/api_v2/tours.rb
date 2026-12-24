@@ -49,7 +49,7 @@ class ApiV2::Tours < ApiV2::Base
 
     def tour_by_slug
       Rails.cache.fetch(cache_key_for_resource("tours", params[:slug])) do
-        Tour.includes(:shows).find_by!(slug: params[:slug])
+        Tour.includes(shows: ApiV2::Preloads::SHOW_WITH_TRACKS).find_by!(slug: params[:slug])
       end
     end
   end

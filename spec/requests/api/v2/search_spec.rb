@@ -37,13 +37,6 @@ RSpec.describe "API v2 Search" do
     end
   end
 
-  def count_queries(&)
-    count = 0
-    counter = ->(*, payload) { count += 1 unless payload[:name].in?(%w[SCHEMA TRANSACTION]) }
-    ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &)
-    count
-  end
-
   describe "GET /search" do
     context "when searching by term" do
       it "returns search results for venues" do
@@ -103,6 +96,13 @@ RSpec.describe "API v2 Search" do
         first_body = response.body
         queries = count_queries { get_api("/search/keytar") }
         expect([ response.body, queries ]).to eq([ first_body, 0 ])
+      end
+
+      it "marks playlists the user has liked" do
+        playlist = create(:playlist, name: "Sample Playlist")
+        create(:like, user:, likable: playlist)
+        get_api_authed(user, "/search/Sample")
+        expect(JSON.parse(response.body)["playlists"].sole["liked_by_user"]).to be(true)
       end
 
       it "includes each show's tracks by default" do

@@ -92,23 +92,7 @@ class ApiV2::Tracks < ApiV2::Base
     def fetch_tracks
       Track.joins(:show)
            .where(shows: { published: true })
-           .includes(
-              :mp3_audio_attachment,
-              :png_waveform_attachment,
-              {
-                show: %i[
-                  album_cover_attachment
-                  album_zip_attachment
-                  cover_art_attachment
-                  tour
-                  venue
-                  show_tags
-                ]
-              },
-              :songs,
-              { track_tags: :tag },
-              :songs_tracks
-            )
+           .includes(ApiV2::Preloads::TRACK_WITH_SHOW)
            .then { |t| apply_filter(t) }
            .then { |t| apply_track_sort(t) }
            .then { |t| paginate_relation(t) }
@@ -125,12 +109,8 @@ class ApiV2::Tracks < ApiV2::Base
     def fetch_track_by_id
       Track.joins(:show)
            .where(shows: { published: true })
-           .includes(
-             :show,
-             :songs,
-             { track_tags: :tag },
-             :songs_tracks
-           ).find_by!(id: params[:id])
+           .includes(*ApiV2::Preloads::TRACK, show: ApiV2::Preloads::SHOW_WITH_TRACKS)
+           .find_by!(id: params[:id])
     end
 
 

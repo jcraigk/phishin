@@ -1,6 +1,5 @@
 class ApiV2::Playlists < ApiV2::Base
   SORT_COLS = %w[name likes_count tracks_count duration updated_at]
-  COVER_ART_PRELOAD = { cover_art_attachment: { blob: { variant_records: { image_attachment: :blob } } } }
 
   helpers do
     params :playlist_params do
@@ -61,12 +60,10 @@ class ApiV2::Playlists < ApiV2::Base
     get do
       result = page_of_playlists
       liked_playlist_ids = fetch_liked_playlist_ids(result[:playlists])
-      liked_track_ids = fetch_liked_track_ids(result[:playlists])
       {
         playlists: ApiV2::Entities::Playlist.represent(
           result[:playlists],
           liked_playlist_ids:,
-          liked_track_ids:,
           exclude_tracks: true
         ),
         total_pages: result[:total_pages],
@@ -84,14 +81,17 @@ class ApiV2::Playlists < ApiV2::Base
       requires :slug, type: String, desc: "Slug of the playlist"
     end
     get ":slug" do
-      playlist = Playlist.includes(:tracks, cover_art_track: { show: COVER_ART_PRELOAD })
+      playlist = Playlist.includes(
+                           ApiV2::Preloads::PLAYLIST,
+                           playlist_tracks: { track: ApiV2::Preloads::TRACK_WITH_SHOW }
+                         )
                          .visible_to(current_user)
                          .find_by!(slug: params[:slug])
       present \
         playlist,
         with: ApiV2::Entities::Playlist,
         liked_by_user: current_user&.likes&.exists?(likable: playlist) || false,
-        liked_track_ids: fetch_liked_track_ids([ playlist ])
+        liked_track_ids: fetch_liked_ids("Track", playlist.playlist_tracks.map(&:track_id))
     end
 
     desc "Create a new playlist" do
@@ -180,16 +180,10 @@ class ApiV2::Playlists < ApiV2::Base
     end
 
     def fetch_playlists
-      Playlist.includes(:user, cover_art_track: { show: COVER_ART_PRELOAD })
+      Playlist.includes(ApiV2::Preloads::PLAYLIST)
               .then { |p| apply_filter(p) }
               .then { |p| apply_sort(p, :name, :asc) }
               .then { |p| paginate_relation(p) }
-    end
-
-    def fetch_liked_track_ids(playlists)
-      return [] unless current_user
-      track_ids = playlists.flat_map { |playlist| playlist.tracks.pluck(:id) }
-      fetch_liked_ids("Track", track_ids)
     end
 
     def apply_filter(playlists)

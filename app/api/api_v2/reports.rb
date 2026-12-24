@@ -23,6 +23,7 @@ class ApiV2::Reports < ApiV2::Base
   helpers do
     def incomplete_show_details
       Show.published
+          .includes(:venue)
           .where(audio_status: :partial)
           .order(date: :desc)
           .map do |show|
@@ -36,6 +37,7 @@ class ApiV2::Reports < ApiV2::Base
 
     def missing_show_details
       Show.published
+          .includes(:venue)
           .without_audio
           .order(date: :desc)
           .map do |show|
