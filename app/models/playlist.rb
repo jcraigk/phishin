@@ -27,6 +27,7 @@ class Playlist < ApplicationRecord
   validate :validate_cover_art_track
 
   scope :published, -> { where(published: true) }
+  scope :visible_to, ->(user) { user ? published.or(where(user:)) : published }
 
   def url
     "#{App.base_url}/play/#{slug}"

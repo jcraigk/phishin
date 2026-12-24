@@ -17,7 +17,7 @@ class ApiV2::Playlists < ApiV2::Base
                type: Boolean,
                desc: \
                 "Published flag (true to make browseable/searchable " \
-                "by public users, false to make private)"
+                "by public users, false to make visible only to its owner)"
       optional :cover_art_track_id,
                type: Integer,
                desc: "ID of the track whose show cover art represents the playlist (defaults to first track)"
@@ -85,6 +85,7 @@ class ApiV2::Playlists < ApiV2::Base
     end
     get ":slug" do
       playlist = Playlist.includes(:tracks, cover_art_track: { show: COVER_ART_PRELOAD })
+                         .visible_to(current_user)
                          .find_by!(slug: params[:slug])
       present \
         playlist,
@@ -192,16 +193,12 @@ class ApiV2::Playlists < ApiV2::Base
     end
 
     def apply_filter(playlists)
-      if !params[:filter].in?(%w[mine liked])
-        playlists = playlists.published
-      elsif current_user && params[:filter] == "liked"
-        liked_playlist_ids = current_user.likes.where(likable_type: "Playlist").pluck(:likable_id)
-        playlists = playlists.where(id: liked_playlist_ids)
-      elsif current_user && params[:filter] == "mine"
-        playlists = playlists.where(user: current_user)
-      end
+      return playlists.published unless params[:filter].in?(%w[mine liked])
+      return playlists.none unless current_user
+      return playlists.where(user: current_user) if params[:filter] == "mine"
 
-      playlists
+      liked_playlist_ids = current_user.likes.where(likable_type: "Playlist").pluck(:likable_id)
+      playlists.visible_to(current_user).where(id: liked_playlist_ids)
     end
 
     def track_attrs_from_params

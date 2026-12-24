@@ -6,6 +6,7 @@ import Player from "../controls/Player";
 import Tooltip from "../controls/Tooltip";
 import AppModal from "../modals/AppModal";
 import { useFeedback } from "../contexts/FeedbackContext";
+import { authFetch } from "../helpers/utils";
 import { AudioFilterProvider, useAudioFilter } from "../contexts/AudioFilterContext";
 
 const initialDraftPlaylistMeta = {
@@ -45,6 +46,10 @@ const clearStoredDraft = () => {
   } catch {
     // Ignore
   }
+};
+
+const clearStoredUser = () => {
+  ["jwt", "username", "usernameUpdatedAt", "email", "admin", "avatarUrl"].forEach((key) => localStorage.removeItem(key));
 };
 
 const LayoutContent = ({ props, navigate }) => {
@@ -102,6 +107,7 @@ const LayoutContent = ({ props, navigate }) => {
 
       if (jwt && username && email) {
         setUser({ jwt, username, usernameUpdatedAt, email, admin: admin === "true", avatarUrl });
+        verifySession(jwt);
       } else {
         setUser("anonymous");
       }
@@ -129,14 +135,17 @@ const LayoutContent = ({ props, navigate }) => {
     setUser(userData);
   };
 
+  const verifySession = async (jwt) => {
+    const response = await authFetch("/api/v2/auth/user").catch(() => null);
+    if (response?.status !== 401 || localStorage.getItem("jwt") !== jwt) return;
+    clearStoredUser();
+    setUser("anonymous");
+    setAlert("Your session has expired. Please log in again.");
+  };
+
   const handleLogout = () => {
     if (typeof window !== "undefined") {
-      localStorage.removeItem("jwt");
-      localStorage.removeItem("username");
-      localStorage.removeItem("usernameUpdatedAt");
-      localStorage.removeItem("email");
-      localStorage.removeItem("admin");
-      localStorage.removeItem("avatarUrl");
+      clearStoredUser();
     }
     navigate("/");
     setUser("anonymous");

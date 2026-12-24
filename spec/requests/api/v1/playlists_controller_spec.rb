@@ -16,6 +16,14 @@ describe Api::V1::PlaylistsController do
       end
     end
 
+    context 'when the playlist is private' do
+      subject { get("/api/v1/playlists/#{playlist.id}", {}, auth_header) }
+
+      let(:playlist) { create(:playlist, published: false) }
+
+      it_behaves_like 'responds with 404'
+    end
+
     context 'with invalid id param' do
       subject { get('/api/v1/playlists/nonexistent-playlist', {}, auth_header) }
 

@@ -38,6 +38,7 @@
   font-size: 1.05rem;
   line-height: 1.65;
   color: var(--title-gray);
+  white-space: pre-line;
 
   &::before {
     content: "\201C";

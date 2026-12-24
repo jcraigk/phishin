@@ -68,7 +68,7 @@ class Song < ApplicationRecord
       tracks_with_audio_count:,
       created_at: created_at.iso8601,
       updated_at: updated_at.iso8601,
-      tracks: tracks.map(&:as_json_api)
+      tracks: tracks.select { it.show.published }.map(&:as_json_api)
     }
   end
 end

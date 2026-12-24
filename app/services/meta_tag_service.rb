@@ -152,7 +152,7 @@ class MetaTagService < ApplicationService
   def playlist_data
     return index_meta_data || not_found_meta if slug.nil?
 
-    playlist = Playlist.includes(:tracks).find_by(slug:)
+    playlist = Playlist.published.includes(:tracks).find_by(slug:)
     return not_found_meta if playlist.nil?
 
     track = playlist.tracks.order(:position).first

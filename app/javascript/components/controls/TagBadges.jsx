@@ -31,10 +31,7 @@ const TagBadges = ({ tags, parentId, highlight }) => {
                     {tag.transcript ? (
                       <>
                         <p className="mb-4">{tag.notes || tag.description}</p>
-                        <blockquote
-                          className="transcript-quote"
-                          dangerouslySetInnerHTML={{ __html: tag.transcript.replace(/\n/g, "<br />") }}
-                        ></blockquote>
+                        <blockquote className="transcript-quote">{tag.transcript}</blockquote>
                       </>
                     ) : (
                       <ul className="notes-list">

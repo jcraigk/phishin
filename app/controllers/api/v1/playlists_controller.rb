@@ -10,8 +10,8 @@ class Api::V1::PlaylistsController < Api::V1::ApiController
 
   def playlist
     @playlist ||=
-      Playlist.where(id: params[:id])
-              .or(Playlist.where(slug: params[:id]))
+      Playlist.published
+              .and(Playlist.where(id: params[:id]).or(Playlist.where(slug: params[:id])))
               .includes(:tracks)
               .first
   end

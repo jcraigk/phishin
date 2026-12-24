@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -363,6 +363,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_120000) do
     t.string "reset_password_token", limit: 255
     t.datetime "reset_password_token_expires_at"
     t.string "salt"
+    t.integer "token_version", default: 0, null: false
     t.datetime "updated_at", precision: nil, null: false
     t.string "username", limit: 255, default: "", null: false
     t.datetime "username_updated_at"

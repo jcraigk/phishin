@@ -22,6 +22,7 @@ module FeatureHelpers
   # signing in should use this instead of sign_in.
   def sign_in_via_jwt(user)
     visit "/"
+    expect(page).to have_css(".navbar")
     page.execute_script(<<~JS)
       localStorage.setItem("jwt", #{UserJwtService.call(user).to_json});
       localStorage.setItem("username", #{user.username.to_json});

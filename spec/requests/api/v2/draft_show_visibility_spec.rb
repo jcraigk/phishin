@@ -32,6 +32,32 @@ RSpec.describe "Draft show visibility" do
     expect(ids).not_to include("cdt-2")
   end
 
+  describe "records that list their shows or tracks" do
+    let!(:tour) { create(:tour) }
+
+    before { [ published_show, draft_show ].each { it.update!(tour:) } }
+
+    it "excludes drafts from a v2 tour" do
+      get "/api/v2/tours/#{tour.slug}"
+      expect(JSON.parse(response.body)["shows"].pluck("date")).to eq([ "2024-01-01" ])
+    end
+
+    it "excludes drafts from a v1 tour" do
+      get "/api/v1/tours/#{tour.slug}", headers: auth_header
+      expect(JSON.parse(response.body)["data"]["shows"].pluck("date")).to eq([ "2024-01-01" ])
+    end
+
+    it "excludes drafts from a v1 venue" do
+      get "/api/v1/venues/#{venue.slug}", headers: auth_header
+      expect(JSON.parse(response.body)["data"]["show_ids"]).to eq([ published_show.id ])
+    end
+
+    it "excludes draft tracks from a v1 song" do
+      get "/api/v1/songs/#{song.slug}", headers: auth_header
+      expect(JSON.parse(response.body)["data"]["tracks"].pluck("id")).to eq([ published_track.id ])
+    end
+  end
+
   it "excludes drafts from the v1 shows index" do
     get "/api/v1/shows", headers: auth_header
     body = response.body

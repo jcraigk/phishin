@@ -65,5 +65,7 @@ class ApiV2::Entities::Tour < ApiV2::Entities::Base
     documentation: {
       type: "Array",
       desc: "List of shows associated with the tour, included only on individual tour requests"
-    }
+    } do |tour, _opts|
+      tour.published_shows
+    end
 end
