@@ -39,6 +39,14 @@ class ApiV2::Admin::Traffic < ApiV2::Admin::Base
       }
     end
 
+    desc "Summarize MCP tool calls", hidden: true
+    params do
+      optional :window, type: String, default: "30d", values: ::TrafficCount::WINDOWS.keys
+    end
+    get "traffic/mcp" do
+      McpUsageSummary.call(window: params[:window])
+    end
+
     desc "Export the full traffic breakdown for a window as a JSON file", hidden: true
     params do
       optional :window, type: String, default: "30d", values: ::TrafficCount::WINDOWS.keys

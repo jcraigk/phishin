@@ -101,7 +101,8 @@ module Tools
         candidates = suggest(track_slug, slugs).presence || slugs
         return slug_not_found_response("Track", slug, []) if candidates.empty?
 
-        error_response("Track not found: '#{slug}'. Tracks that day: #{candidates.map { |c| "#{date}/#{c}" }.join(', ')}")
+        tracks = candidates.map { |c| "#{date}/#{c}" }.join(", ")
+        error_response("Track not found: '#{slug}'. Tracks that day: #{tracks}", type: "not_found")
       end
 
       def build_track_data(track)

@@ -58,8 +58,8 @@ class Server
         resources:,
         configuration: MCP::Configuration.new(
           protocol_version: "2025-03-26",
-          around_request: McpCallLogger.around_request(client),
-          exception_reporter: McpCallLogger.method(:report_exception)
+          around_request: McpCallRecorder.around_request(client),
+          exception_reporter: McpCallRecorder.method(:report_exception)
         )
       )
 

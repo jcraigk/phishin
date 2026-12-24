@@ -28,12 +28,12 @@ module Tools
         MCP::Tool::Response.new([ { type: "text", text: result.to_json } ], structured_content: result)
       end
 
-      def error_response(message)
-        MCP::Tool::Response.new([ { type: "text", text: "Error: #{message}" } ], error: true)
+      def error_response(message, type:)
+        MCP::Tool::Response.new([ { type: "text", text: "Error: #{message}" } ], error: true, meta: { error_type: type })
       end
 
       def missing_identifier_response(param)
-        error_response("Provide #{param}, or set random to true")
+        error_response("Provide #{param}, or set random to true", type: "missing_parameter")
       end
 
       def not_found_response(model, slug, scope: model.all)
@@ -44,14 +44,14 @@ module Tools
         suggestions = suggest(slug, candidates)
         message = "#{label} not found: '#{slug}'."
         message += " Did you mean: #{suggestions.join(', ')}?" if suggestions.any?
-        error_response("#{message} Use search to look up slugs.")
+        error_response("#{message} Use search to look up slugs.", type: "not_found")
       end
 
       def show_not_found_response(date)
         nearest = [ Show.previous_show_date(date), Show.next_show_date(date) ].compact.map(&:iso8601)
         message = "Show not found on #{date.iso8601}."
         message += " Nearest shows: #{nearest.join(' and ')}." if nearest.any?
-        error_response(message)
+        error_response(message, type: "not_found")
       end
 
       def unknown_filter_response(slugs_by_model)

@@ -322,41 +322,51 @@ RSpec.describe "MCP tools" do
     end
   end
 
-  describe "logging" do
-    before do
-      allow(Rails.logger).to receive(:info)
-      allow(Rails.logger).to receive(:warn)
-      create_performance("1997-11-22")
+  describe "call records" do
+    before { create_performance("1997-11-22") }
+
+    def last_call
+      McpCall.last.slice(:client, :tool, :outcome, :error_type).symbolize_keys
     end
 
     it "records successful calls" do
       call_tool("get_song", { slug: "tweezer" }, client: "anthropic")
-      expect(Rails.logger).to have_received(:info).with(/\[MCP\] client=anthropic tool=get_song outcome=ok/)
+      expect(last_call).to eq(client: "anthropic", tool: "get_song", outcome: "ok", error_type: "")
     end
 
-    it "warns about failed calls with their arguments and message" do
+    it "records how long the call took" do
+      call_tool("get_song", { slug: "tweezer" })
+      expect(McpCall.last.duration_ms).to be >= 0
+    end
+
+    it "records failed calls by type" do
       call_tool("get_song", { slug: "twezer" })
-      expect(Rails.logger).to have_received(:warn).with(/tool=get_song outcome=error .*"slug":"twezer".*Song not found/)
+      expect(last_call).to include(tool: "get_song", outcome: "error", error_type: "not_found")
     end
 
-    it "warns about rejected arguments" do
+    it "records stats parameters that do not apply" do
+      call_tool("stats", { stat_type: "transitions", song_slug: "tweezer", state: "VA" })
+      expect(last_call).to include(tool: "stats", outcome: "error", error_type: "unsupported_parameter")
+    end
+
+    it "records arguments rejected by the schema" do
       call_tool("list_shows", { bogus: 1 })
-      expect(Rails.logger).to have_received(:warn).with(/tool=list_shows outcome=error .*bogus/)
+      expect(last_call).to include(tool: "list_shows", outcome: "error", error_type: "invalid_arguments")
     end
 
-    it "warns about empty results" do
+    it "records empty results" do
       call_tool("search", { query: "zzzzzz" })
-      expect(Rails.logger).to have_received(:warn).with(/tool=search outcome=empty/)
+      expect(last_call).to include(tool: "search", outcome: "empty")
     end
 
     it "does not call a found venue empty when it has no other names" do
       call_tool("get_venue", { slug: "hampton-coliseum" })
-      expect(Rails.logger).to have_received(:info).with(/tool=get_venue outcome=ok/)
+      expect(last_call).to include(tool: "get_venue", outcome: "ok")
     end
 
-    it "warns when filters leave a song without performances" do
+    it "records filters that leave a song without performances as empty" do
       call_tool("get_song", { slug: "tweezer", year: 2024 })
-      expect(Rails.logger).to have_received(:warn).with(/tool=get_song outcome=empty/)
+      expect(last_call).to include(tool: "get_song", outcome: "empty")
     end
 
     it "reports unexpected exceptions" do
@@ -364,7 +374,35 @@ RSpec.describe "MCP tools" do
       allow(SearchService).to receive(:call).and_raise("boom")
       post_rpc("tools/call", { name: "search", arguments: { query: "tweezer" } })
       expect(Sentry).to have_received(:capture_exception).with(an_object_having_attributes(message: "boom"))
-      expect(Rails.logger).to have_received(:warn).with(/tool=search outcome=exception/)
+      expect(last_call).to include(tool: "search", outcome: "exception", error_type: "RuntimeError")
+    end
+
+    it "does not record the name of a tool that does not exist" do
+      post_rpc("tools/call", { name: "private words", arguments: {} })
+      expect(last_call).to include(tool: "unknown", outcome: "exception")
+    end
+
+    it "ignores requests that are not tool calls" do
+      expect { post_rpc("tools/list", {}) }.not_to change(McpCall, :count)
+    end
+
+    it "still answers when the record cannot be saved" do
+      allow(McpCall).to receive(:create!).and_raise(ActiveRecord::ConnectionNotEstablished)
+      allow(Sentry).to receive(:capture_exception)
+      post_rpc("tools/call", { name: "get_song", arguments: { slug: "tweezer" } })
+      expect(JSON.parse(response.body).dig("result", "isError")).to be(false)
+      expect(Sentry).to have_received(:capture_exception)
+    end
+
+    it "keeps what the caller typed out of the logs" do
+      output = StringIO.new
+      logger = ActiveSupport::Logger.new(output)
+      allow(Rails).to receive(:logger).and_return(logger)
+      call_tool("search", { query: "private words" })
+      call_tool("get_song", { slug: "private-words" })
+      expect(output.string).to include("tool=get_song outcome=error error_type=not_found")
+      expect(output.string).not_to match(/private.words/)
+      expect(request.filtered_parameters.to_s).not_to match(/private.words/)
     end
   end
 end

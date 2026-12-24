@@ -34,6 +34,10 @@ module ToolBuilder
     end
   end
 
+  def self.tool_names
+    @tool_names ||= base_tools.map(&:name_value)
+  end
+
   def self.base_tools
     [
       Tools::GetAudioTrack,

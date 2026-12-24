@@ -2382,6 +2382,30 @@
   }
 }
 
+.admin-mcp-usage {
+  .admin-traffic-table + .admin-traffic-table {
+    margin-top: 1.25rem;
+  }
+
+  td.admin-traffic-count {
+    text-align: right;
+  }
+
+  th {
+    padding: 0.35rem 0.4rem;
+    border-bottom: 1px solid var(--track-divider);
+    color: var(--text-gray);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-align: right;
+    white-space: nowrap;
+
+    &:first-child {
+      text-align: left;
+    }
+  }
+}
+
 .admin-traffic-value {
   max-width: 0;
   width: 100%;

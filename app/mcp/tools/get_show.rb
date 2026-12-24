@@ -40,7 +40,9 @@ module Tools
         return missing_identifier_response("date") unless random || date
 
         parsed_date = ShowDateParser.call(date) unless random
-        return error_response("Could not read '#{date}' as a date. Use YYYY-MM-DD, such as 1997-11-22.") unless random || parsed_date
+        unless random || parsed_date
+          return error_response("Could not read '#{date}' as a date. Use YYYY-MM-DD, such as 1997-11-22.", type: "invalid_date")
+        end
 
         show = random ? fetch_random_show : fetch_show(parsed_date.iso8601)
         return show_not_found_response(parsed_date) unless show

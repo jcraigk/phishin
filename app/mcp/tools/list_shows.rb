@@ -43,17 +43,20 @@ module Tools
         offset: 0
       )
         filters = { year:, start_date:, end_date:, tour_slug:, venue_slug: }.compact
-        return error_response("At least one filter required: year, start_date, end_date, tour_slug, or venue_slug") if filters.empty?
+        if filters.empty?
+          message = "At least one filter required: year, start_date, end_date, tour_slug, or venue_slug"
+          return error_response(message, type: "missing_parameter")
+        end
 
         invalid = %i[start_date end_date].find { |key| filters[key] && !iso_date?(filters[key]) }
-        return error_response("#{invalid} must be a valid date in YYYY-MM-DD format") if invalid
+        return error_response("#{invalid} must be a valid date in YYYY-MM-DD format", type: "invalid_date") if invalid
 
         unknown_filter = unknown_filter_response(Venue => venue_slug, Tour => tour_slug)
         return unknown_filter if unknown_filter
 
         sort_order ||= sort_by == "date" ? "asc" : "desc"
         result = fetch_shows(filters, sort_by, sort_order, limit, offset)
-        return error_response("No shows found") if result[:total].zero?
+        return error_response("No shows found", type: "no_results") if result[:total].zero?
 
         success_response(result)
       end

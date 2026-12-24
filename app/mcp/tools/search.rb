@@ -20,8 +20,10 @@ module Tools
 
     class << self
       def call(query:, limit: 25)
-        return error_response("Query must be at least 2 characters") if query.to_s.length < 2
-        return error_response("Query must be #{MAX_QUERY_LENGTH} characters or fewer") if query.to_s.length > MAX_QUERY_LENGTH
+        return error_response("Query must be at least 2 characters", type: "invalid_query") if query.to_s.length < 2
+        if query.to_s.length > MAX_QUERY_LENGTH
+          return error_response("Query must be #{MAX_QUERY_LENGTH} characters or fewer", type: "invalid_query")
+        end
 
         results = fetch_search_results(query, limit)
 

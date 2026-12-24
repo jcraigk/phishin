@@ -118,10 +118,12 @@ module Tools
         return invalid if invalid
 
         filters[:state] = UsStates.code_for(filters[:state]) || filters[:state] if filters[:state]
-        return error_response("No shows found in state '#{filters[:state]}'. Use a US state code or name.") if unknown_state?(filters[:state])
+        if unknown_state?(filters[:state])
+          return error_response("No shows found in state '#{filters[:state]}'. Use a US state code or name.", type: "not_found")
+        end
 
         result = fetch_stats(stat_type, { **filters, limit: })
-        result[:error] ? error_response(result[:error]) : success_response(result)
+        result[:error] ? error_response(result[:error], type: "missing_parameter") : success_response(result)
       end
 
       private
@@ -130,7 +132,8 @@ module Tools
         accepted = PARAMS_BY_STAT_TYPE.fetch(stat_type)
         rejected = filters.keys - accepted
         if rejected.any?
-          return error_response("#{stat_type} does not accept #{rejected.join(', ')}. It accepts: #{[ *accepted, :limit ].join(', ')}.")
+          message = "#{stat_type} does not accept #{rejected.join(', ')}. It accepts: #{[ *accepted, :limit ].join(', ')}."
+          return error_response(message, type: "unsupported_parameter")
         end
 
         unknown_filter_response(Venue => filters[:venue_slug], Tour => filters[:tour_slug], Song => filters[:song_slug]) ||
