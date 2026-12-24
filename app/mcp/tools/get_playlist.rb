@@ -67,7 +67,7 @@ module Tools
       end
 
       def build_playlist_data(playlist)
-        tracks = playlist.playlist_tracks.order(:position).includes(track: { show: :venue })
+        tracks = playlist.playlist_tracks.order(:position).includes(track: [ :songs, { show: :venue } ])
 
         track_list = tracks.map do |pt|
           track = pt.track
@@ -75,7 +75,7 @@ module Tools
             position: pt.position,
             title: track.title,
             slug: track.slug,
-            song_slug: track.songs.first&.slug,
+            song_slug: track.songs.min_by(&:id)&.slug,
             date: track.show.date.iso8601,
             venue: track.show.venue_name,
             location: track.show.venue&.location,
@@ -100,7 +100,7 @@ module Tools
 
       def build_widget_data(playlist)
         tracks = playlist.playlist_tracks.order(:position).includes(
-          track: [ :mp3_audio_attachment, :png_waveform_attachment, { track_tags: :tag, show: [ :venue, cover_art_attachment: { blob: { variant_records: { image_attachment: :blob } } } ] } ]
+          track: [ *ApiV2::Preloads::TRACK, { show: [ :venue, ApiV2::Preloads::COVER_ART ] } ]
         )
 
         first_track = tracks.first&.track

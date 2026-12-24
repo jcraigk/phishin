@@ -78,18 +78,7 @@ module Tools
       end
 
       def track_includes
-        Track.includes(
-          :songs, :tags,
-          :mp3_audio_attachment, :png_waveform_attachment,
-          songs_tracks: {},
-          track_tags: :tag,
-          show: [
-            :tour,
-            :tracks,
-            :venue,
-            cover_art_attachment: { blob: { variant_records: { image_attachment: :blob } } }
-          ]
-        )
+        Track.includes(*ApiV2::Preloads::TRACK, show: [ :tour, :venue, ApiV2::Preloads::COVER_ART ])
       end
 
       private
@@ -150,7 +139,7 @@ module Tools
 
       def build_widget_data(track)
         show = track.show
-        playable_tracks = ChronologicalTrackNavigator.playable_tracks_for_show(show)
+        playable_tracks = ChronologicalTrackNavigator.playable_tracks_for_show(show).includes(ApiV2::Preloads::TRACK)
         current_index = playable_tracks.find_index { |t| t.id == track.id } || 0
 
         prev_show = ChronologicalTrackNavigator.adjacent_show(show, direction: :prev)

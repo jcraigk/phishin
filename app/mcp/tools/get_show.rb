@@ -73,10 +73,11 @@ module Tools
       def show_includes
         Show.published.includes(
           :tour,
-          tracks: [ :songs, :mp3_audio_attachment, :png_waveform_attachment, { track_tags: :tag, songs_tracks: {} } ],
+          :venue,
+          ApiV2::Preloads::COVER_ART,
+          album_cover_attachment: :blob,
           show_tags: :tag,
-          cover_art_attachment: { blob: { variant_records: { image_attachment: :blob } } },
-          album_cover_attachment: :blob
+          tracks: ApiV2::Preloads::TRACK
         )
       end
 

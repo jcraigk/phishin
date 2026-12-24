@@ -69,6 +69,17 @@ RSpec.describe "MCP tools" do
     end
   end
 
+  describe "get_playlist" do
+    it "reports the song with the lowest ID for tracks with several songs" do
+      first, second = create_list(:song, 2)
+      track = create_performance("1997-11-22")
+      track.update!(songs: [ second, first ])
+      playlist = create(:playlist, name: "Best Jams", slug: "best-jams")
+      playlist.playlist_tracks.order(:position).first.update_column(:track_id, track.id)
+      expect(data_from("get_playlist", { slug: "best-jams" }).dig("tracks", 0, "song_slug")).to eq(first.slug)
+    end
+  end
+
   describe "get_audio_track" do
     it "returns the audio URL on the default endpoint" do
       track = create_performance("1997-11-22")
