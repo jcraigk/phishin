@@ -93,6 +93,7 @@ RSpec.describe Admin::CommitStagingJob do
 
     before do
       allow(Admin::StagingRender).to receive(:call).and_call_original
+      FileUtils.mkdir_p(mp3.dirname)
       system("ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=4",
              "-b:a", "128k", mp3.to_s, exception: true)
       source = create(:staged_source, show:, position: 1, filename: "a.mp3", format: "mp3", offset_s: 0, duration_s: 4)
