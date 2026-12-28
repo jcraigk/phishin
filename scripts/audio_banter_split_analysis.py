@@ -248,6 +248,17 @@ def build_breaks(sets, edges):
 
 HISTOGRAM_BINS = [(0, 1), (1, 3), (3, 5), (5, 10), (10, 15), (15, 30), (30, 60), (60, None)]
 SAMPLES_PER_BUCKET = 10
+# YAMNet reads quiet singing as speech and crowd, so runs on these songs, or
+# covering this much of any track, are probably the performance itself.
+SUSPECT_FRACTION = 0.4
+QUIET_SLUGS = aea.A_CAPPELLA_SLUGS | {"lengthwise"}
+TALK_MIN_WORDS = 8  # distinct words, so a repeated chant doesn't count as talk
+# Whole sentences whisper invents over crowd noise, learned from video captions.
+INVENTED_SENTENCE = re.compile(
+    r"\bthank(s| you)\b.*\bfor watching\b|\bsubscribe\b|\bin the next (video|one)\b"
+    r"|\bend of (this|the) video\b|\benjoyed (this|the) video\b|^(cheers|cheering) and applause$")
+FILLER_WORDS = {"a", "ah", "ha", "hey", "i", "oh", "ooh", "whoa", "whoo", "woo", "woohoo", "wooo",
+                "x", "yay", "yeah", "you"}
 
 
 def threshold_key(threshold):
@@ -260,9 +271,39 @@ def qualifies(brk, threshold):
     return brk["break_s"] >= threshold and brk["placement"] != "none"
 
 
+def _suspect_run(title, run_s, duration_s, side):
+    """Whether a run at a track's end ("tail") or start ("head") is probably the song itself."""
+    if run_s < MIN_SIDE_S:
+        return False
+    song = title.split(" > ")[-1 if side == "tail" else 0]
+    slug = re.sub(r"[^a-z0-9]+", "-", re.sub(r"['\u2019]", "", song.lower())).strip("-")
+    return slug in QUIET_SLUGS or run_s >= SUSPECT_FRACTION * duration_s
+
+
+def is_suspect(brk):
+    return any(
+        track and _suspect_run(track["title"], brk[f"{side}_s"], track["duration_s"], side)
+        for track, side in ((brk["a"], "tail"), (brk["b"], "head")))
+
+
+def speech_level(transcript):
+    """ "talk", "few_words" or "crowd_only", ignoring what whisper invents over crowd noise."""
+    words = set()
+    for sentence in re.split(r"[.!?]+", re.sub(r"\[[^\]]*\]", " ", transcript.lower())):
+        text = " ".join(re.findall(r"[a-z0-9']+", sentence))
+        if not INVENTED_SENTENCE.search(text):
+            words.update(text.split())
+    words -= FILLER_WORDS
+    if len(words) >= TALK_MIN_WORDS:
+        return "talk"
+    return "few_words" if words else "crowd_only"
+
+
 def bucket(brk):
     if brk["narrated"]:
         return "narrated"
+    if is_suspect(brk):
+        return "suspect"
     if brk["neighbor"] == "banter":
         return "merge_banter"
     if brk["neighbor"]:
@@ -287,27 +328,40 @@ def _tally(items, key):
     return counts
 
 
+def _minutes(breaks):
+    return round(sum(b["break_s"] for b in breaks) / 60, 1)
+
+
 def summarize(breaks, thresholds=THRESHOLDS):
     banter_music = sum(
         1 for b in breaks
         if b.get("neighbor_music_s") is not None and b["neighbor_music_s"] >= BANTER_NEIGHBOR_MIN_S)
     out = {}
     for threshold in thresholds:
-        hits = [b for b in breaks if qualifies(b, threshold)]
+        qualifying = [b for b in breaks if qualifies(b, threshold)]
+        suspects = [b for b in qualifying if bucket(b) == "suspect"]
+        hits = [b for b in qualifying if bucket(b) != "suspect"]
         plain = [b for b in hits if not b["narrated"]]
+        by_level = {}
+        for b in plain:
+            by_level.setdefault(speech_level(b["transcript"]), []).append(b)
         samples = {}
-        for b in sorted(hits, key=lambda b: -b["break_s"]):
+        for b in sorted(qualifying, key=lambda b: -b["break_s"]):
             group = samples.setdefault(bucket(b), [])
             if len(group) < SAMPLES_PER_BUCKET:
                 group.append(b)
         out[threshold_key(threshold)] = {
             "breaks": len(hits),
             "shows": len({b["date"] for b in hits}),
-            "minutes_moved": round(sum(b["break_s"] for b in hits) / 60, 1),
+            "minutes_moved": _minutes(hits),
+            "suspects": len(suspects),
+            "suspect_minutes": _minutes(suspects),
             "by_bucket": _tally(hits, bucket),
-            "by_character": _tally(plain, lambda b: b["character"]),
+            "by_speech": {level: len(group) for level, group in by_level.items()},
+            "minutes_by_speech": {level: _minutes(group) for level, group in by_level.items()},
             "by_placement": _tally(plain, lambda b: b["placement"]),
-            "near_misses": sum(1 for b in breaks if _near_miss_qualifies(b, threshold)),
+            "near_misses": sum(
+                1 for b in breaks if _near_miss_qualifies(b, threshold) and not is_suspect(b)),
             "banter_edges_with_music": banter_music,
             "samples": samples,
         }
@@ -319,7 +373,10 @@ def _bin_label(lo, hi):
 
 
 def summarize_music(tracks, thresholds=THRESHOLDS):
-    songs = [t for t in tracks if not t.get("nonsong")]
+    measured = [t for t in tracks if not t.get("nonsong")]
+    songs = [t for t in measured if not (
+        _suspect_run(t["title"], t["lead_run_s"], t["duration_s"], "head")
+        or _suspect_run(t["title"], t["tail_run_s"], t["duration_s"], "tail"))]
     runs = [r for t in songs for r in (t["lead_run_s"], t["tail_run_s"])]
     histogram = {_bin_label(lo, hi): 0 for lo, hi in HISTOGRAM_BINS}
     for r in runs:
@@ -329,6 +386,7 @@ def summarize_music(tracks, thresholds=THRESHOLDS):
                 break
     return {
         "tracks": len(songs),
+        "suspect_tracks": len(measured) - len(songs),
         "nonmusic_min": round(sum(runs) / 60, 1),
         "nonmusic_below_min": {
             threshold_key(t): round(sum(r for r in runs if r < t) / 60, 2) for t in thresholds},
@@ -360,12 +418,12 @@ def _threshold_section(key, s):
         rows = "".join(
             f"<tr><td>{_esc(b['date'])}</td><td>{_side_link(b['a'], b['a_cut_s'])}</td>"
             f"<td>{_side_link(b['b'], b['b_cut_s'])}</td><td>{b['break_s']:.1f}s</td>"
-            f"<td>{b['tail_s']:.1f} + {b['head_s']:.1f}</td><td>{_esc(b['character'])}</td>"
+            f"<td>{b['tail_s']:.1f} + {b['head_s']:.1f}</td><td>{speech_level(b['transcript'])}</td>"
             f"<td>{_esc(b['transcript'][:120])}</td></tr>"
             for b in group)
         samples.append(
             f"<h4>{_esc(name)}</h4><table class=samples><tr><th>Date</th><th>Before</th>"
-            f"<th>After</th><th>Break</th><th>Tail + head</th><th>Character</th>"
+            f"<th>After</th><th>Break</th><th>Tail + head</th><th>Speech</th>"
             f"<th>Transcript</th></tr>{rows}</table>")
     return (
         f"<section><h2>Minimum {key}s</h2>"
@@ -373,8 +431,11 @@ def _threshold_section(key, s):
         f"<b>{s['minutes_moved']}</b> minutes out of song tracks. "
         f"Near misses: {s['near_misses']}. Banter tracks with music at an edge: "
         f"{s['banter_edges_with_music']}.</p>"
+        f"<p>Left out: <b>{s['suspects']}</b> suspect breaks ({s['suspect_minutes']} minutes), where the "
+        f"run is probably a quiet song rather than crowd noise.</p>"
         f"<div class=grid>{_counts_table('By bucket', s['by_bucket'])}"
-        f"{_counts_table('By character', s['by_character'])}"
+        f"{_counts_table('By speech', s['by_speech'])}"
+        f"{_counts_table('Minutes by speech', s['minutes_by_speech'])}"
         f"{_counts_table('By placement', s['by_placement'])}</div>"
         f"{''.join(samples)}</section>")
 
@@ -383,7 +444,8 @@ def _music_section(m):
     below = "".join(f"<li>under {_esc(k)}s: {v} min</li>" for k, v in m["nonmusic_below_min"].items())
     return (
         f"<section><h2>Music duration</h2><p>{m['tracks']} song tracks carry "
-        f"<b>{m['nonmusic_min']}</b> minutes of non-music on their edges. "
+        f"<b>{m['nonmusic_min']}</b> minutes of non-music on their edges "
+        f"({m['suspect_tracks']} suspect tracks left out). "
         f"Edge runs shorter than each minimum, which splitting would leave in place:</p>"
         f"<ul>{below}</ul>{_counts_table('Edge run length (s)', m['edge_histogram'])}</section>")
 
