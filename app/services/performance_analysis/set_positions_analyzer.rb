@@ -30,44 +30,30 @@ module PerformanceAnalysis
     end
 
     def analyze_encores
-      encore_track_ids = Track.joins(:show)
-                              .where(set: %w[E E2])
-                              .where.not(exclude_from_stats: true)
-                              .where(shows: { published: true })
-                              .where("shows.performance_gap_value > 0")
-      encore_track_ids = apply_date_filters(encore_track_ids)
-      encore_track_ids = apply_tour_filter(encore_track_ids)
-      encore_track_ids = encore_track_ids.pluck(:id)
-
-      count_songs_in_tracks(encore_track_ids, "encore", "E")
+      count_songs_in_tracks(position_scope(%w[E E2 E3]).pluck(:id), "encore", "E")
     end
 
     def find_position_tracks(position, set_filter)
-      scope = Track.joins(:show)
-                   .where(set: set_filter)
-                   .where(exclude_from_stats: false)
-                   .where(shows: { published: true })
-                   .where("shows.performance_gap_value > 0")
-
-      scope = apply_date_filters(scope)
-      scope = apply_tour_filter(scope)
-
       order_direction = position == :first ? "ASC" : "DESC"
-      scope.select("DISTINCT ON (shows.id) tracks.id")
-           .order(Arel.sql("shows.id, tracks.position #{order_direction}"))
-           .pluck(:id)
+      position_scope(set_filter)
+        .select("DISTINCT ON (shows.id) tracks.id")
+        .order(Arel.sql("shows.id, tracks.position #{order_direction}"))
+        .map(&:id)
+    end
+
+    def position_scope(sets)
+      apply_show_filters(Track.played.where(set: sets).where("shows.performance_gap_value > 0"))
     end
 
     def count_songs_in_tracks(track_ids, position_name, set_name)
-      song_counts = Track.joins(:songs)
-                         .where(id: track_ids)
+      total_shows = Track.where(id: track_ids).distinct.count(:show_id)
+      song_counts = apply_song_filter(Track.joins(:songs).where(id: track_ids))
                          .where.not(songs: { slug: EXCLUDED_SONGS })
                          .group("songs.title", "songs.slug")
-                         .order("count_all DESC")
+                         .order(Arel.sql("COUNT(DISTINCT tracks.show_id) DESC, songs.title"))
                          .limit(limit)
-                         .count
+                         .count("DISTINCT tracks.show_id")
 
-      total = song_counts.values.sum
       song_slugs = song_counts.keys.map { |k| k[1] }
       examples_by_slug = fetch_position_examples(track_ids, song_slugs)
 
@@ -77,7 +63,7 @@ module PerformanceAnalysis
           slug: k[1],
           url: McpHelpers.song_url(k[1]),
           count: v,
-          percentage: total > 0 ? (v.to_f / total * 100).round(1) : 0,
+          percentage: (v.to_f / total_shows * 100).round(1),
           examples: examples_by_slug[k[1]] || []
         }
       end
@@ -85,7 +71,7 @@ module PerformanceAnalysis
       {
         position: position_name,
         set: SET_NAMES[set_name] || set_name,
-        total_shows: track_ids.count,
+        total_shows:,
         songs: results
       }
     end
@@ -138,7 +124,7 @@ module PerformanceAnalysis
 
     def analyze_song_position_distribution
       song_slug = filters[:song_slug]
-      return { error: "song_slug required" } unless song_slug
+      return { error: "Provide position (opener, closer, or encore) or song_slug" } unless song_slug
 
       song = Song.find_by(slug: song_slug)
       return { error: "Song not found" } unless song

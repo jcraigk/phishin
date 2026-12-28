@@ -6,7 +6,7 @@ RSpec.describe "Admin cover art regenerate", :js do
 
   def attach_candidate(metadata)
     blob = ActiveStorage::Blob.create_and_upload!(
-      io: File.open(Rails.root.join("spec/fixtures/files/cover-art-large.jpg")),
+      io: File.open(file_fixture("cover-art-large.jpg")),
       filename: "candidate.png",
       content_type: "image/png",
       metadata:

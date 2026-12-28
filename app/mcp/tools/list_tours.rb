@@ -1,5 +1,5 @@
 module Tools
-  class ListTours < MCP::Tool
+  class ListTours < Base
     tool_name "list_tours"
 
     description Descriptions::BASE[:list_tours]
@@ -17,7 +17,7 @@ module Tools
     class << self
       def call(year: nil)
         result = fetch_tours(year)
-        MCP::Tool::Response.new([ { type: "text", text: result.to_json } ], structured_content: result)
+        success_response(result)
       end
 
       def fetch_tours(year)

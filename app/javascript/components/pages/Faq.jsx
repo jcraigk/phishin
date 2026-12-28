@@ -107,7 +107,7 @@ const Faq = () => {
 
       <p>You can add "t" param to an individual URL to start it at a specific second. For example https://phish.in/1993-04-01/llama?t=1:00 would start playing Llama at 1 minute.</p>
 
-      <p>You can also create a playlist and set the start and end seconds on each track and then share the playlist.</p>
+      <p>You can also create a public playlist and set the start and end seconds on each track and then share the playlist.</p>
 
       <h3>How is the project funded?</h3>
       <p>This site is funded privately.</p>

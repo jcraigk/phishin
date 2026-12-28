@@ -215,6 +215,106 @@ const Overview = ({ data }) => (
   </div>
 );
 
+const MCP_CLIENTS = [
+  ["openai", "ChatGPT"],
+  ["anthropic", "Claude"],
+  ["default", "Other"],
+];
+
+const McpUsage = ({ windowKey, onError }) => {
+  const [data, setData] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setData(null);
+    adminGet(`/traffic/mcp?window=${windowKey}`)
+      .then((result) => {
+        if (!cancelled) setData(result);
+      })
+      .catch((e) => {
+        if (!cancelled) onError(e.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [windowKey]);
+
+  const failed = data ? data.outcomes.error + data.outcomes.exception : 0;
+
+  return (
+    <section className="admin-card admin-mcp-usage">
+      <header className="admin-card-header">
+        <h2>
+          MCP Tool Calls
+          {data && <span className="admin-count">{formatCount(data.total)}</span>}
+        </h2>
+      </header>
+      <div className="admin-card-body">
+        {data === null ? (
+          <p className="admin-empty">Loading</p>
+        ) : data.total === 0 ? (
+          <p className="admin-empty">No tool calls in this window.</p>
+        ) : (
+          <>
+            <dl className="admin-traffic-summary-stats">
+              {[
+                ...MCP_CLIENTS.map(([key, label]) => [label, data.clients[key]]),
+                ["Empty", data.outcomes.empty],
+                ["Failed", failed],
+              ].map(([label, count]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{formatCount(count)} ({pct(count, data.total)})</dd>
+                </div>
+              ))}
+            </dl>
+            <table className="admin-traffic-table">
+              <thead>
+                <tr>
+                  <th>Tool</th>
+                  <th>Calls</th>
+                  <th>Empty</th>
+                  <th>Failed</th>
+                  <th>Avg time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.tools.map((row) => (
+                  <tr key={row.tool}>
+                    <td className="admin-traffic-value">{row.tool}</td>
+                    <td className="admin-traffic-count">{formatCount(row.count)}</td>
+                    <td className="admin-traffic-count">{formatCount(row.empty)}</td>
+                    <td className="admin-traffic-count">{formatCount(row.failed)}</td>
+                    <td className="admin-traffic-count">{formatCount(row.average_ms)} ms</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {data.errors.length > 0 && (
+              <table className="admin-traffic-table">
+                <thead>
+                  <tr>
+                    <th>Top errors</th>
+                    <th>Calls</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.errors.map((row) => (
+                    <tr key={`${row.tool} ${row.error_type}`}>
+                      <td className="admin-traffic-value">{row.tool}: {row.error_type.replaceAll("_", " ")}</td>
+                      <td className="admin-traffic-count">{formatCount(row.count)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  );
+};
+
 const AdminTraffic = () => {
   const [params, setParams] = useSearchParams();
   const windowKey = WINDOWS.some(([value]) => value === params.get("window")) ? params.get("window") : "30d";
@@ -329,6 +429,8 @@ const AdminTraffic = () => {
           )}
         </div>
       </section>
+
+      {client === "" && !ip && <McpUsage windowKey={windowKey} onError={setError} />}
 
       {data && data.total > 0 && (
         <div className="admin-traffic-grid">

@@ -1,5 +1,5 @@
 module Tools
-  class GetVenue < MCP::Tool
+  class GetVenue < Base
     tool_name "get_venue"
 
     description Descriptions::BASE[:get_venue]
@@ -8,7 +8,7 @@ module Tools
 
     input_schema(
       properties: {
-        slug: { type: "string", description: "Venue slug (e.g., 'madison-square-garden'). Omit for random venue." },
+        slug: { type: "string", description: "Venue slug (e.g., 'madison-square-garden'). Required unless random is true." },
         random: { type: "boolean", description: "Set to true for a random venue (ignores slug)" }
       }
     )
@@ -17,15 +17,13 @@ module Tools
 
     class << self
       def call(slug: nil, random: false)
-        venue = if random || slug.nil?
-          Venue.where("shows_count > 0").order(Arel.sql("RANDOM()")).first
-        else
-          Venue.find_by(slug:)
-        end
-        return error_response("Venue not found") unless venue
+        return missing_identifier_response("slug") unless random || slug
+
+        venue = random ? Venue.where("shows_count > 0").order(Arel.sql("RANDOM()")).first : Venue.find_by(slug:)
+        return not_found_response(Venue, slug) unless venue
 
         result = fetch_venue_data(venue)
-        MCP::Tool::Response.new([ { type: "text", text: result.to_json } ], structured_content: result)
+        success_response(result)
       end
 
       def fetch_venue_data(venue)
@@ -49,12 +47,6 @@ module Tools
             last_show: last_show&.date&.iso8601
           }
         end
-      end
-
-      private
-
-      def error_response(message)
-        MCP::Tool::Response.new([ { type: "text", text: "Error: #{message}" } ], error: true)
       end
     end
   end

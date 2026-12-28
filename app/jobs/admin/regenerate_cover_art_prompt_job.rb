@@ -8,7 +8,7 @@ class Admin::RegenerateCoverArtPromptJob
     admin_job = AdminJob.find(admin_job_id)
 
     admin_job.run! do
-      result = CoverArtPromptService.call(show, dry_run: true, model: model || CoverArtPromptService::MODELS.first)
+      result = CoverArtPromptService.call(show, model: model || CoverArtPromptService::MODELS.first)
       admin_job.payload.merge!(
         "prompt" => result[:prompt],
         "prompts" => result[:prompts],

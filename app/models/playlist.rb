@@ -27,6 +27,7 @@ class Playlist < ApplicationRecord
   validate :validate_cover_art_track
 
   scope :published, -> { where(published: true) }
+  scope :visible_to, ->(user) { user ? published.or(where(user:)) : published }
 
   def url
     "#{App.base_url}/play/#{slug}"
@@ -53,17 +54,6 @@ class Playlist < ApplicationRecord
       name:,
       duration:,
       tracks: playlist_tracks.order(:position).map { |x| x.track.as_json_api },
-      created_at: created_at.iso8601,
-      updated_at: updated_at.iso8601
-    }
-  end
-
-  def as_json_api_basic
-    {
-      slug:,
-      name:,
-      duration:,
-      track_count: playlist_tracks.size,
       created_at: created_at.iso8601,
       updated_at: updated_at.iso8601
     }

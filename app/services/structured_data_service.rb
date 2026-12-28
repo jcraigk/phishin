@@ -111,7 +111,7 @@ class StructuredDataService < ApplicationService
 
   def playlist_graphs
     return [] if slug.nil?
-    playlist = Playlist.includes(:tracks).find_by(slug:)
+    playlist = Playlist.published.includes(:tracks).find_by(slug:)
     return [] unless playlist
 
     [

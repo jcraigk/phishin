@@ -47,6 +47,9 @@ const SearchResults = ({ results, term }) => {
               {showMoreVenues ? "Show fewer..." : "Show more..."}
             </button>
           )}
+        </>
+      )}
+
       {tags?.length > 0 && (
         <>
           <h2 className="title section-title">Tags</h2>
@@ -56,8 +59,6 @@ const SearchResults = ({ results, term }) => {
               {showMoreTags ? "Show fewer..." : "Show more..."}
             </button>
           )}
-        </>
-      )}
         </>
       )}
 

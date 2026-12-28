@@ -54,14 +54,14 @@ class ApiV2::Likes < ApiV2::Base
 
   helpers do
     def likable
-      likable_class =
+      likables =
         case params[:likable_type]
         when "Show" then Show
         when "Track" then Track
-        when "Playlist" then Playlist
+        when "Playlist" then Playlist.visible_to(current_user)
         else return nil
         end
-      likable_class.find_by(id: params[:likable_id])
+      likables.find_by(id: params[:likable_id])
     end
   end
 end

@@ -1,6 +1,8 @@
 require "jwt"
 
 class ApiV2::Auth < ApiV2::Base
+  helpers ApiV2::Helpers::RateLimitHelper
+
   resource :auth do
     desc "Create a new user" do
       detail \
@@ -25,6 +27,8 @@ class ApiV2::Auth < ApiV2::Base
       requires :password_confirmation, type: String, desc: "Password confirmation"
     end
     post :create_user do
+      rate_limit_ip!("create_user", limit: 10, within: 1.hour)
+
       if User.exists?(email: params[:email])
         error!({ message: "Email already exists" }, 409)
       end
@@ -62,6 +66,9 @@ class ApiV2::Auth < ApiV2::Base
       requires :password, type: String, desc: "User password"
     end
     post :login do
+      rate_limit_ip!("login", limit: 20, within: 15.minutes)
+      rate_limit_email!("login", limit: 50, within: 1.hour)
+
       user, jwt = authenticate_user!(params[:email], params[:password])
       status 200
       present(
@@ -88,6 +95,8 @@ class ApiV2::Auth < ApiV2::Base
       requires :email, type: String, desc: "User email"
     end
     post :request_password_reset do
+      rate_limit_ip!("request_password_reset", limit: 10, within: 1.hour)
+
       user = User.find_by(email: params[:email])
       user&.deliver_reset_password_instructions!
       status 200
@@ -108,6 +117,8 @@ class ApiV2::Auth < ApiV2::Base
       requires :password_confirmation, type: String, desc: "Password confirmation"
     end
     post :reset_password do
+      rate_limit_ip!("reset_password", limit: 10, within: 1.hour)
+
       user = User.load_from_reset_password_token(params[:token])
       error!({ message: "Invalid token" }, 401) unless user
 

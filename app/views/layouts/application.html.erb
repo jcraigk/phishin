@@ -15,7 +15,7 @@
      <%= json_ld_tag(graph) %>
    <% end %>
  </head>
- <%= render "analytics/google" %>
+ <%= render "analytics/google" unless request.path.start_with?("/reset-password/") %>
  <body>
    <div id="root"><%= react_component("App", props: @react_props) %></div>
    <% if @crawlable_content %>

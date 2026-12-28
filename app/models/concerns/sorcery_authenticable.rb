@@ -17,13 +17,22 @@ module SorceryAuthenticable
                 "3 to 15 characters long"
       }
     validates :email, uniqueness: true, format: { with: URI::MailTo::EMAIL_REGEXP }
-    validates :password, length: { minimum: 5 }, if: :password
+    validates :password, length: { minimum: 8 }, if: :password
     validates :password, confirmation: true, if: :password
 
     before_save :assign_username_from_email # For Sorcery
     before_validation :assign_username_from_email # For specs
+    before_update :revoke_tokens, if: :will_save_change_to_crypted_password?
+
+    def discard_password!
+      update!(crypted_password: nil, salt: nil, reset_password_token: nil)
+    end
 
     private
+
+    def revoke_tokens
+      self.token_version += 1
+    end
 
     def assign_username_from_email
       return if username.present?

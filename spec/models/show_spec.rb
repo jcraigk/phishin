@@ -131,10 +131,6 @@ RSpec.describe Show do
     end
   end
 
-  it 'provides #date_with_dots' do
-    expect(show.date_with_dots).to eq(show.date.strftime('%Y.%m.%d'))
-  end
-
   describe '.previous_show_date' do
     let!(:earlier_show) { create(:show, date: show.date - 10.days) }
     let!(:much_earlier_show) { create(:show, date: show.date - 30.days, audio_status: 'missing') }

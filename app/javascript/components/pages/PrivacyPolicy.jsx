@@ -5,7 +5,7 @@ const PrivacyPolicy = () => {
   return (
     <PageWrapper>
       <h1 className="title">Privacy Policy</h1>
-      <p><em>Last updated: March 10, 2026</em></p>
+      <p><em>Last updated: December 24, 2026</em></p>
 
       <p>
         Phish.in (&quot;we&quot;, &quot;us&quot;, &quot;our&quot;) is a community archive of live Phish
@@ -17,8 +17,10 @@ const PrivacyPolicy = () => {
       <h3>Website Accounts</h3>
       <p>
         When you sign in via Google OAuth, we store your email address, display name, and
-        authentication tokens solely to maintain your account. No other Google profile data is
-        accessed or stored.
+        authentication tokens solely to maintain your account. We also read the address of your
+        Google profile picture so we can show it in the site menu. That address is kept in your
+        browser, not in our database, and is removed when you log out. The picture itself loads
+        from Google. No other Google profile data is accessed or stored.
       </p>
 
       <h3>MCP Integrations (Phish.in ChatGPT App / Phish.in Claude App)</h3>
@@ -28,7 +30,9 @@ const PrivacyPolicy = () => {
         collect, store, or log any user inputs (such as search queries, song slugs, or parameter
         values) submitted through the MCP server. No conversation content, IP addresses, or device
         identifiers from ChatGPT or Claude users are retained by us. All tool inputs are processed
-        in real time and discarded immediately after the response is returned.
+        in real time and discarded immediately after the response is returned. We do keep anonymous
+        usage records: which tool was called and when, whether the call came through the ChatGPT or
+        Claude app, whether it succeeded or what kind of error it returned, and how long it took.
       </p>
 
       <h3>Standard Server Logs</h3>
@@ -54,7 +58,8 @@ const PrivacyPolicy = () => {
       <h3>Data Retention</h3>
       <ul>
         <li><strong>Account data:</strong> Retained for as long as your account exists. You may request deletion at any time.</li>
-        <li><strong>MCP tool data:</strong> Not retained. All requests are stateless and processed in memory only.</li>
+        <li><strong>MCP tool inputs and outputs:</strong> Not retained. All requests are stateless and processed in memory only.</li>
+        <li><strong>Anonymous MCP usage records:</strong> Kept to help us improve the tools. They contain nothing that identifies you or shows what you asked for.</li>
         <li><strong>Server logs:</strong> Retained for up to 30 days, then automatically deleted.</li>
       </ul>
 

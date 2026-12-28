@@ -60,7 +60,7 @@ class ApiV2::Entities::Playlist < ApiV2::Entities::Base
         "The entries in the playlist, which themselves " \
         "include the track along with its position and other metadata"
     } do
-      _1.playlist_tracks.order(:position)
+      _1.playlist_tracks.sort_by(&:position)
     end
 
   expose \

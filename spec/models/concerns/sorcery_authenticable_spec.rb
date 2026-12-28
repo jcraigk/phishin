@@ -13,7 +13,7 @@ RSpec.describe SorceryAuthenticable do
   it { is_expected.to validate_uniqueness_of(:email) }
   it { is_expected.to allow_value(email).for(:email) }
   it { is_expected.not_to allow_value("not-an-email").for(:email) }
-  it { is_expected.to validate_length_of(:password).is_at_least(5) }
+  it { is_expected.to validate_length_of(:password).is_at_least(8) }
 
   it "validates password confirmation if password is present" do
     user.password = "password"

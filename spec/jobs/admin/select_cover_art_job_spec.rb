@@ -6,7 +6,7 @@ RSpec.describe Admin::SelectCoverArtJob do
     create(:show, date: "2024-07-19", venue: create(:venue, name: "Hampton Coliseum"))
   end
   let(:admin_job) { create(:admin_job, kind: "cover_art_select", show:) }
-  let(:image_path) { Rails.root.join("spec/fixtures/files/cover-art-large.jpg") }
+  let(:image_path) { file_fixture("cover-art-large.jpg") }
 
   let!(:winner) { attach_candidate("winner.jpg") }
   let!(:loser) { attach_candidate("loser.jpg") }

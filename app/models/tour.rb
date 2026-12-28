@@ -29,9 +29,13 @@ class Tour < ApplicationRecord
       slug:,
       starts_on: starts_on.iso8601,
       ends_on: ends_on.iso8601,
-      shows: shows.sort_by(&:date).as_json,
+      shows: published_shows.sort_by(&:date).as_json,
       created_at: created_at.iso8601,
       updated_at: updated_at.iso8601
     }
+  end
+
+  def published_shows
+    shows.select(&:published)
   end
 end

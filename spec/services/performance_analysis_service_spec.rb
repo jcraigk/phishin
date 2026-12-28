@@ -38,6 +38,11 @@ RSpec.describe PerformanceAnalysisService do
       end
     end
 
+    it "leaves soundchecks out of times_played" do
+      create(:track, show: show1, position: 2, set: "S", songs: [ original_song ])
+      expect(result[:songs].find { |s| s[:song] == "Tweezer" }[:times_played]).to eq(1)
+    end
+
     it "returns songs with gaps above minimum, sorted descending", :aggregate_failures do
       expect(result[:songs]).to be_an(Array)
       expect(result[:latest_show_date]).to be_present
@@ -83,6 +88,36 @@ RSpec.describe PerformanceAnalysisService do
 
       it "returns common song pairings" do
         expect(result[:transitions]).to be_an(Array)
+      end
+    end
+
+    context "when the next song is in a different set" do
+      before do
+        create(:track, show:, position: 4, set: "2", songs: [ cover_song2 ])
+        create(:track, show:, position: 5, set: "2", songs: [ original_song ])
+      end
+
+      it "ignores the set break for a specific song" do
+        result = described_class.call(analysis_type: :transitions, filters: { song_slug: cover_song.slug })
+        expect(result[:transitions]).to eq([])
+      end
+
+      it "ignores the set break for common transitions" do
+        pairs = described_class.call(analysis_type: :transitions, filters: {})[:transitions].map { |t| t.values_at(:from, :to) }
+        expect(pairs).not_to include([ "Crosseyed and Painless", "Cities" ])
+      end
+    end
+
+    context "when the next track is excluded from stats" do
+      let(:filters) { { song_slug: cover_song.slug } }
+
+      before do
+        create(:track, show:, position: 4, set: "1", songs: [ create(:song, title: "Banter") ], exclude_from_stats: true)
+        create(:track, show:, position: 5, set: "1", songs: [ cover_song2 ])
+      end
+
+      it "skips to the next counted song" do
+        expect(result[:transitions].pluck(:song)).to eq([ "Cities" ])
       end
     end
 
@@ -141,6 +176,61 @@ RSpec.describe PerformanceAnalysisService do
         expect(result[:position]).to eq("encore")
         cities = result[:songs].find { |s| s[:song] == "Cities" }
         expect(cities[:count]).to eq(2)
+      end
+    end
+
+    context "with position opener and a non-opening song" do
+      let(:filters) { { position: "opener" } }
+
+      it "counts only the first song of each show" do
+        expect(result[:songs].pluck(:song)).to eq([ "Tweezer" ])
+      end
+
+      it "reports the number of shows rather than tracks" do
+        expect(result[:total_shows]).to eq(2)
+      end
+    end
+
+    context "with position closer across shows" do
+      let(:filters) { { position: "closer" } }
+
+      it "counts only the last song of each show's second set" do
+        expect(result[:songs].pluck(:song)).to contain_exactly("Tweezer", "You Enjoy Myself")
+      end
+    end
+
+    context "with a limit smaller than the number of songs" do
+      let(:filters) { { position: "closer", limit: 1 } }
+
+      it "bases percentage on all shows" do
+        expect(result[:songs].first[:percentage]).to eq(50.0)
+      end
+    end
+
+    context "with several encore songs in one show" do
+      let(:filters) { { position: "encore" } }
+
+      before { create(:track, show: show1, position: 6, set: "E", songs: [ original_song2 ]) }
+
+      it "counts shows once" do
+        expect(result[:total_shows]).to eq(2)
+      end
+    end
+
+    context "with position and song_slug" do
+      let(:filters) { { position: "closer", song_slug: original_song2.slug } }
+
+      it "limits results to that song while keeping the all-shows percentage", :aggregate_failures do
+        expect(result[:songs].pluck(:song)).to eq([ "You Enjoy Myself" ])
+        expect(result[:songs].first[:percentage]).to eq(50.0)
+      end
+    end
+
+    context "with position and venue_slug" do
+      let(:filters) { { position: "opener", venue_slug: venue2.slug } }
+
+      it "limits results to that venue" do
+        expect(result[:total_shows]).to eq(0)
       end
     end
 

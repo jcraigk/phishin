@@ -4,12 +4,14 @@ import logo from "../../images/logo-full.png";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faQuestionCircle, faBook, faTags, faAddressBook, faUserShield, faFileContract, faCalendar, faMicrophone, faMapMarkerAlt, faAward, faCalendarDay, faSearch, faAngleDown, faRecordVinyl, faGuitar, faChevronDown, faCircleXmark, faRightToBracket, faGear, faClipboardList, faListCheck, faListOl, faDiceFive, faLandmark, faRss, faSquareCheck, faSquare } from "@fortawesome/free-solid-svg-icons";
 import { useAudioFilter } from "../contexts/AudioFilterContext";
+import SearchInput from "../controls/SearchInput";
 
 const Navbar = ({ user, handleLogout }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isInfoDropdownOpen, setIsInfoDropdownOpen] = useState(false);
   const [isContentDropdownOpen, setIsContentDropdownOpen] = useState(false);
   const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const navigate = useNavigate();
   const infoDropdownRef = useRef(null);
@@ -36,6 +38,19 @@ const Navbar = ({ user, handleLogout }) => {
     };
   }, [infoDropdownRef, contentDropdownRef, userDropdownRef]);
 
+  const avatarUrl = user?.avatarUrl;
+  const hasAvatar = Boolean(avatarUrl) && avatarUrl !== failedAvatarUrl;
+
+  const renderAvatar = (alt) => (
+    <img
+      className="user-avatar"
+      src={avatarUrl}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      onError={() => setFailedAvatarUrl(avatarUrl)}
+    />
+  );
+
   const closeMenus = () => {
     setIsMenuOpen(false);
     setIsInfoDropdownOpen(false);
@@ -43,12 +58,16 @@ const Navbar = ({ user, handleLogout }) => {
     setIsUserDropdownOpen(false);
   };
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
+  const runSearch = () => {
     if (searchTerm) {
       navigate(`/search?term=${encodeURIComponent(searchTerm)}`);
       closeMenus();
     }
+  };
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    runSearch();
   };
 
   const staticLinks = [
@@ -115,14 +134,19 @@ const Navbar = ({ user, handleLogout }) => {
 
             <a
               role="button"
+              aria-label="Menu"
               className={`navbar-burger ${isMenuOpen ? "is-active" : ""}`}
               data-target="navbar"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
             >
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
+              {hasAvatar ? renderAvatar("") : (
+                <>
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </>
+              )}
             </a>
           </div>
 
@@ -215,14 +239,14 @@ const Navbar = ({ user, handleLogout }) => {
 
               <div className="navbar-item">
                 <form onSubmit={handleSearchSubmit} className="control has-icons-left">
-                  <input
+                  <SearchInput
                     id="nav-search"
-                    className="input search-term"
-                    type="text"
+                    className="search-term"
                     placeholder="SEARCH"
                     value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    autoCapitalize="off"
+                    onChange={setSearchTerm}
+                    onSearch={runSearch}
+                    onSelect={closeMenus}
                   />
                   <span className="icon is-left">
                     <FontAwesomeIcon icon={faSearch} />
@@ -254,10 +278,12 @@ const Navbar = ({ user, handleLogout }) => {
                 )}
 
                 {(user !== null && user !== "anonymous") && (
-                  <div className={`dropdown navbar-item user-dropdown ${isUserDropdownOpen ? "is-active" : ""}`} ref={userDropdownRef}>
+                  <div className={`dropdown navbar-item user-dropdown ${hasAvatar ? "has-avatar" : ""} ${isUserDropdownOpen ? "is-active" : ""}`} ref={userDropdownRef}>
                     <div className="dropdown-trigger">
                       <button className="button" onClick={() => setIsUserDropdownOpen(!isUserDropdownOpen)}>
-                        <span>{user.username}</span>
+                        {hasAvatar && renderAvatar(user.username)}
+                        <span className="username">{user.username}</span>
+                        <span className="navbar-dropdown-label account-label">ACCOUNT</span>
                         <span className="icon">
                           <FontAwesomeIcon icon={faChevronDown} />
                         </span>

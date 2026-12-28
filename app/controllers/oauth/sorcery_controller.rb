@@ -18,12 +18,11 @@ class Oauth::SorceryController < ApplicationController
     user = User.where(email: auth[:email]).first_or_initialize
     user.save! unless user.persisted?
 
-    user.authentications.where(provider:).first_or_create! do |authentication|
-      authentication.uid = auth[:uid]
-    end
+    link_provider(user, auth[:uid])
 
     reset_session
     store_user_data_in_session(user)
+    session[:avatar_url] = auth[:avatar_url]
     redirect_to root_path
   rescue StandardError => e
     Sentry.capture_exception(e)
@@ -42,22 +41,20 @@ class Oauth::SorceryController < ApplicationController
   end
 
   def store_user_data_in_session(user)
-    session[:jwt] = jwt_for(user)
+    session[:jwt] = UserJwtService.call(user)
     session[:username] = user.username
     session[:username_updated_at] = user.username_updated_at
     session[:email] = user.email
     session[:admin] = user.admin?
   end
 
-  def jwt_for(user)
-    JWT.encode(
-      {
-        sub: user.id,
-        exp: (Time.now + 1.year).to_i
-      },
-      Rails.application.secret_key_base,
-      "HS256"
-    )
+  def link_provider(user, uid)
+    return if user.authentications.exists?(provider:)
+
+    user.transaction do
+      user.discard_password! if user.crypted_password.present?
+      user.authentications.create!(provider:, uid:)
+    end
   end
 
   def build_auth_hash(provider)
@@ -68,7 +65,8 @@ class Oauth::SorceryController < ApplicationController
     raise "Google email not verified" unless data["verified_email"] == true
     {
       uid: data["id"],
-      email: data["email"]
+      email: data["email"],
+      avatar_url: data["picture"]
     }
   end
 

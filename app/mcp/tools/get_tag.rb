@@ -1,5 +1,5 @@
 module Tools
-  class GetTag < MCP::Tool
+  class GetTag < Base
     tool_name "get_tag"
 
     description Descriptions::BASE[:get_tag]
@@ -24,7 +24,8 @@ module Tools
           enum: %w[asc desc],
           description: "Sort order: asc or desc (default: desc)"
         },
-        limit: { type: "integer", description: "Max items to return (default: 25)" }
+        limit: limit_property("items", default: 25),
+        offset: offset_property("items")
       },
       required: %w[slug type]
     )
@@ -32,36 +33,34 @@ module Tools
     output_schema OutputSchemas::GET_TAG
 
     class << self
-      def call(slug:, type:, sort_by: "date", sort_order: "desc", limit: 25)
+      def call(slug:, type:, sort_by: "date", sort_order: "desc", limit: 25, offset: 0)
         tag = Tag.find_by(slug:)
-        return error_response("Tag not found") unless tag
+        return not_found_response(Tag, slug) unless tag
 
         result = case type
         when "show"
-          fetch_shows_data(tag, sort_by, sort_order, limit)
+          fetch_shows_data(tag, sort_by, sort_order, limit, offset)
         when "track"
-          fetch_tracks_data(tag, sort_by, sort_order, limit)
+          fetch_tracks_data(tag, sort_by, sort_order, limit, offset)
         end
 
-        MCP::Tool::Response.new([ { type: "text", text: result.to_json } ], structured_content: result)
+        success_response(result)
       end
 
       private
 
-      def fetch_shows_data(tag, sort_by, sort_order, limit)
+      def fetch_shows_data(tag, sort_by, sort_order, limit, offset)
         cache_key = McpHelpers.cache_key_for_collection(
           "tags/#{tag.slug}/shows",
-          { sort_by:, sort_order:, limit: }
+          { sort_by:, sort_order:, limit:, offset: }
         )
 
-        Rails.cache.fetch(cache_key) do
+        cache_unless_random(sort_by, cache_key) do
           shows = Show.published
-                      .joins(:show_tags)
-                      .where(show_tags: { tag_id: tag.id })
+                      .where(id: tag.show_tags.select(:show_id))
                       .includes(:venue, :tour)
 
-          shows = apply_show_sort(shows, sort_by, sort_order)
-          shows = shows.limit(limit)
+          shows, page = page_of(apply_show_sort(shows, sort_by, sort_order), limit, offset)
 
           show_list = shows.map do |show|
             {
@@ -77,24 +76,23 @@ module Tools
             }
           end
 
-          build_result(tag, "shows", show_list)
+          build_result(tag, "shows", show_list, page)
         end
       end
 
-      def fetch_tracks_data(tag, sort_by, sort_order, limit)
+      def fetch_tracks_data(tag, sort_by, sort_order, limit, offset)
         cache_key = McpHelpers.cache_key_for_collection(
           "tags/#{tag.slug}/tracks",
-          { sort_by:, sort_order:, limit: }
+          { sort_by:, sort_order:, limit:, offset: }
         )
 
-        Rails.cache.fetch(cache_key) do
-          tracks = Track.joins(:track_tags, :show)
-                        .where(track_tags: { tag_id: tag.id })
+        cache_unless_random(sort_by, cache_key) do
+          tracks = Track.joins(:show)
+                        .where(id: tag.track_tags.select(:track_id))
                         .where(shows: { published: true })
                         .includes(show: :venue)
 
-          tracks = apply_track_sort(tracks, sort_by, sort_order)
-          tracks = tracks.limit(limit)
+          tracks, page = page_of(apply_track_sort(tracks, sort_by, sort_order), limit, offset)
 
           track_list = tracks.map do |track|
             {
@@ -111,11 +109,11 @@ module Tools
             }
           end
 
-          build_result(tag, "tracks", track_list)
+          build_result(tag, "tracks", track_list, page)
         end
       end
 
-      def build_result(tag, items_key, items)
+      def build_result(tag, items_key, items, page)
         {
           name: tag.name,
           slug: tag.slug,
@@ -123,6 +121,7 @@ module Tools
           description: tag.description,
           shows_count: tag.shows_count,
           tracks_count: tag.tracks_count,
+          **page,
           items_key => items
         }
       end
@@ -132,7 +131,7 @@ module Tools
 
         case sort_by
         when "likes"
-          scope.order(likes_count: direction)
+          scope.order(likes_count: direction, id: :asc)
         when "random"
           scope.order(Arel.sql("RANDOM()"))
         else
@@ -145,18 +144,14 @@ module Tools
 
         case sort_by
         when "likes"
-          scope.order(likes_count: direction)
+          scope.order(likes_count: direction, id: :asc)
         when "duration"
-          scope.order(duration: direction)
+          scope.order(duration: direction, id: :asc)
         when "random"
           scope.order(Arel.sql("RANDOM()"))
         else
-          scope.joins(:show).order("shows.date #{direction}")
+          scope.order("shows.date #{direction}, tracks.position")
         end
-      end
-
-      def error_response(message)
-        MCP::Tool::Response.new([ { type: "text", text: "Error: #{message}" } ], error: true)
       end
     end
   end

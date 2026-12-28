@@ -1,6 +1,5 @@
 class CoverArtPromptService < ApplicationService
   param :show
-  option :dry_run, default: -> { false }
   option :model, default: -> { MODELS.first }
   option :random, default: -> { Random.new }
 
@@ -26,14 +25,7 @@ class CoverArtPromptService < ApplicationService
   SYSTEM = "You are an art director commissioning album covers for live concert recordings.".freeze
 
   def call
-    if dry_run
-      { prompt: prompts.first, prompts:, hue: variety.hue, styles: }
-    elsif show == show.cover_art_run_kickoff
-      show.update!(cover_art_prompt: prompts.first, cover_art_parent_show_id: nil)
-      print_alternatives
-    else
-      defer_to_kickoff_show
-    end
+    { prompt: prompts.first, prompts:, hue: variety.hue, styles: }
   end
 
   private
@@ -52,17 +44,6 @@ class CoverArtPromptService < ApplicationService
 
   def styles
     @styles ||= variety.styles(CANDIDATES)
-  end
-
-  def print_alternatives
-    prompts.drop(1).each { puts "  • #{it}" }
-  end
-
-  def defer_to_kickoff_show
-    kickoff = show.cover_art_run_kickoff
-    show.update! \
-      cover_art_parent_show_id: kickoff.id,
-      cover_art_prompt: kickoff.cover_art_prompt
   end
 
   def llm_response

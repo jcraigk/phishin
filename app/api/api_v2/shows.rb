@@ -66,7 +66,11 @@ class ApiV2::Shows < ApiV2::Base # rubocop:disable Metrics/ClassLength
       success ApiV2::Entities::Show
     end
     get "random" do
-      show = Show.published.with_audio.order("RANDOM()").first
+      show = Show.published
+                 .with_audio
+                 .includes(ApiV2::Preloads::SHOW_WITH_TRACKS)
+                 .order("RANDOM()")
+                 .first
       present \
         show,
         with: ApiV2::Entities::Show,
@@ -112,23 +116,7 @@ class ApiV2::Shows < ApiV2::Base # rubocop:disable Metrics/ClassLength
     end
     get "day_of_year/:date" do
       date = Date.parse(params[:date])
-      shows = Show.includes(
-                    { venue: :venue_renames },
-                    :tour,
-                    :cover_art_attachment,
-                    :album_cover_attachment,
-                    :album_zip_attachment,
-                    {
-                      tracks: [
-                        :mp3_audio_attachment,
-                        :png_waveform_attachment,
-                        { track_tags: :tag },
-                        :songs,
-                        :songs_tracks
-                      ]
-                    },
-                    { show_tags: :tag }
-                  )
+      shows = Show.includes(ApiV2::Preloads::SHOW_WITH_TRACKS)
                   .published
                   .on_day_of_year(date.month, date.day)
       shows = apply_audio_status_filter(shows, params[:audio_status])
@@ -177,14 +165,7 @@ class ApiV2::Shows < ApiV2::Base # rubocop:disable Metrics/ClassLength
 
     def fetch_shows
       Show.published
-          .includes(
-            :venue,
-            :tour,
-            :album_cover_attachment,
-            :album_zip_attachment,
-            :cover_art_attachment,
-            show_tags: :tag
-          )
+          .includes(ApiV2::Preloads::SHOW)
           .then { |s| apply_filter(s) }
           .then { |s| apply_sort(s, :date, :desc) }
           .then { |s| paginate_relation(s) }
@@ -205,18 +186,7 @@ class ApiV2::Shows < ApiV2::Base # rubocop:disable Metrics/ClassLength
 
     def fetch_show_by_date
       scope = current_user&.admin? ? Show.all : Show.published
-      scope.includes(
-        :venue,
-        { cover_art_attachment: { blob: { variant_records: { image_attachment: :blob } } } },
-        tracks: [
-          :mp3_audio_attachment,
-          :png_waveform_attachment,
-          { track_tags: :tag },
-          :songs,
-          :songs_tracks
-        ],
-        show_tags: :tag
-      ).find_by!(date: params[:date])
+      scope.includes(ApiV2::Preloads::SHOW_WITH_TRACKS).find_by!(date: params[:date])
     end
 
     def apply_filter(shows)

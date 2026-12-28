@@ -74,27 +74,6 @@ RSpec.describe Track do
     end
   end
 
-  describe 'PgSearch::Model kinda_matching title' do
-    let!(:track1) { create(:track, title: 'Wolfman\'s Brother') }
-    let!(:track2) { create(:track, title: 'Dire Wolf') }
-    let!(:track3) { create(:track, title: 'Tube') }
-    let!(:track4) { create(:track, title: 'First Tube') }
-
-    it { is_expected.to be_a(PgSearch::Model) }
-
-    it 'matches `Wolfman`' do
-      expect(described_class.kinda_matching('Wolfman')).to eq([ track1 ])
-    end
-
-    it 'matches `Wolf`' do
-      expect(described_class.kinda_matching('Wolf')).to eq([ track2 ])
-    end
-
-    it 'matches `Tube`' do
-      expect(described_class.kinda_matching('Tube')).to contain_exactly(track3, track4)
-    end
-  end
-
   it { is_expected.to validate_presence_of(:title) }
   it { is_expected.to validate_presence_of(:position) }
   it { is_expected.to validate_presence_of(:set) }

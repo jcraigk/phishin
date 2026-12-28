@@ -1,16 +1,4 @@
 module OutputSchemas
-  VENUE = {
-    type: "object",
-    properties: {
-      name: { type: "string" },
-      slug: { type: %w[string null] },
-      url: { type: %w[string null] },
-      city: { type: %w[string null] },
-      state: { type: %w[string null] },
-      country: { type: %w[string null] }
-    }
-  }.freeze
-
   TAG_REF = {
     type: "object",
     properties: {
@@ -152,6 +140,10 @@ module OutputSchemas
       times_played: { type: "integer" },
       first_played: { type: %w[string null] },
       last_played: { type: %w[string null] },
+      filters: { type: "object" },
+      total: { type: "integer", description: "All matches, not just the ones returned" },
+      offset: { type: "integer" },
+      has_more: { type: "boolean" },
       performances: {
         type: "array",
         items: {
@@ -182,6 +174,9 @@ module OutputSchemas
       description: { type: %w[string null] },
       shows_count: { type: "integer" },
       tracks_count: { type: "integer" },
+      total: { type: "integer", description: "All matches, not just the ones returned" },
+      offset: { type: "integer" },
+      has_more: { type: "boolean" },
       shows: { type: "array", items: { type: "object" } },
       tracks: { type: "array", items: { type: "object" } }
     }
@@ -195,7 +190,8 @@ module OutputSchemas
       slug: { type: "string" },
       starts_on: { type: "string" },
       ends_on: { type: "string" },
-      shows_count: { type: "integer" }
+      shows_count: { type: "integer" },
+      shows: { type: "array", items: { type: "object" } }
     }
   }.freeze
 
@@ -222,7 +218,9 @@ module OutputSchemas
   LIST_PLAYLISTS = {
     type: "object",
     properties: {
-      total: { type: "integer" },
+      total: { type: "integer", description: "All matches, not just the ones returned" },
+      offset: { type: "integer" },
+      has_more: { type: "boolean" },
       playlists: {
         type: "array",
         items: {
@@ -247,7 +245,9 @@ module OutputSchemas
   LIST_SHOWS = {
     type: "object",
     properties: {
-      total: { type: "integer" },
+      total: { type: "integer", description: "All matches, not just the ones returned" },
+      offset: { type: "integer" },
+      has_more: { type: "boolean" },
       filters: { type: "object" },
       shows: {
         type: "array",
@@ -273,7 +273,9 @@ module OutputSchemas
   LIST_SONGS = {
     type: "object",
     properties: {
-      total: { type: "integer" },
+      total: { type: "integer", description: "All matches, not just the ones returned" },
+      offset: { type: "integer" },
+      has_more: { type: "boolean" },
       songs: {
         type: "array",
         items: {
@@ -335,7 +337,9 @@ module OutputSchemas
   LIST_VENUES = {
     type: "object",
     properties: {
-      total: { type: "integer" },
+      total: { type: "integer", description: "All matches, not just the ones returned" },
+      offset: { type: "integer" },
+      has_more: { type: "boolean" },
       filters: { type: "object" },
       venues: {
         type: "array",

@@ -1,5 +1,5 @@
 module Tools
-  class ListTags < MCP::Tool
+  class ListTags < Base
     tool_name "list_tags"
 
     description Descriptions::BASE[:list_tags]
@@ -13,7 +13,7 @@ module Tools
     class << self
       def call
         result = fetch_tags
-        MCP::Tool::Response.new([ { type: "text", text: result.to_json } ], structured_content: result)
+        success_response(result)
       end
 
       def fetch_tags

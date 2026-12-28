@@ -14,13 +14,6 @@ class Track < ApplicationRecord
   has_one_attached :mp3_audio
   has_one_attached :png_waveform
 
-  include PgSearch::Model
-  pg_search_scope(
-    :kinda_matching,
-    against: :title,
-    using: { tsearch: { any_word: true, normalization: 16 } }
-  )
-
   validates :position, :set, presence: true
   validates :position, uniqueness: { scope: :show_id }
   validates :title, presence: true, if: :on_published_show?
@@ -34,6 +27,12 @@ class Track < ApplicationRecord
   after_destroy :decrement_tracks_with_audio_counter_caches
 
   scope :chronological, -> { joins(:show).order("shows.date") }
+  scope :played, -> {
+    joins(:show)
+      .merge(Show.published)
+      .where.not(set: %w[S P])
+      .where(exclude_from_stats: false)
+  }
   scope :tagged_with, ->(tag_slug) { joins(:tags).where(tags: { slug: tag_slug }) }
 
   def self.by_url(url)

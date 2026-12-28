@@ -638,19 +638,5 @@ RSpec.describe GapService do
         it { is_expected.to be false }
       end
     end
-
-    describe "#count_performances_for_show" do
-      subject(:count) { service.send(:count_performances_for_show, show) }
-
-      context "with performance_gap_value of 1" do
-        it { is_expected.to eq(1) }
-      end
-
-      context "with performance_gap_value of 2" do
-        before { show.update!(performance_gap_value: 2) }
-
-        it { is_expected.to eq(2) }
-      end
-    end
   end
 end

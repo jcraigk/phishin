@@ -34,6 +34,24 @@ RSpec.describe "API v2 Likes" do
       end
     end
 
+    context "when liking a private playlist" do
+      let(:playlist) { create(:playlist, published: false) }
+
+      def like_as(liker)
+        post_api_authed(liker, "/likes", params: { likable_type: "Playlist", likable_id: playlist.id })
+      end
+
+      it "rejects anyone but its owner" do
+        expect { like_as(user) }.not_to change(Like, :count)
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+
+      it "allows its owner" do
+        like_as(playlist.user)
+        expect(response).to have_http_status(:created)
+      end
+    end
+
     context "when trying to like an invalid object" do
       it "returns a 422 Unprocessable Entity error" do
         post_api_authed(

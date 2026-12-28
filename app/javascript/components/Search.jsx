@@ -1,72 +1,61 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router";
 import { authFetch } from "./helpers/utils";
 import SearchResults from "./SearchResults";
 import LayoutWrapper from "./layout/LayoutWrapper";
 import Loader from "./controls/Loader";
+import SearchInput from "./controls/SearchInput";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faSearch } from "@fortawesome/free-solid-svg-icons";
-import { useServerFilteredData } from "./hooks/useServerFilteredData";
+import { useAudioFilter } from "./contexts/AudioFilterContext";
 
 const Search = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [term, setTerm] = useState(searchParams.get("term") || "");
-  const [scope, setScope] = useState(searchParams.get("scope") || "all");
-  const [submittedTerm, setSubmittedTerm] = useState("");
+  const urlTerm = searchParams.get("term") || "";
+  const urlScope = searchParams.get("scope") || "all";
+  const [term, setTerm] = useState(urlTerm);
+  const [scope, setScope] = useState(urlScope);
   const [isSearching, setIsSearching] = useState(false);
   const [results, setResults] = useState(null);
-
-  const performSearchWithFilter = useCallback(async (audioStatusFilter) => {
-    if (!submittedTerm) return null;
-
-    setIsSearching(true);
-    const response = await authFetch(`/api/v2/search/${encodeURIComponent(submittedTerm)}?scope=${scope}&audio_status=${audioStatusFilter}`);
-    const data = await response.json();
-    setIsSearching(false);
-    return data;
-  }, [submittedTerm, scope]);
-
-    const { data: filteredResults, isRefetching } = useServerFilteredData(results, performSearchWithFilter, [submittedTerm, scope]);
+  const { getAudioStatusParam } = useAudioFilter();
+  const audioStatus = getAudioStatusParam();
 
   useEffect(() => {
-    const urlTerm = searchParams.get("term") || "";
-    const urlScope = searchParams.get("scope") || "all";
-
     setTerm(urlTerm);
     setScope(urlScope);
+  }, [urlTerm, urlScope]);
 
-    if (urlTerm && urlTerm !== submittedTerm) {
-      performSearch(urlTerm, urlScope);
-    }
-  }, [searchParams]);
-
-  const performSearch = async (searchTerm, searchScope) => {
-    setSubmittedTerm(searchTerm);
-    setScope(searchScope);
-
-    setIsSearching(true);
-    try {
-      const response = await authFetch(`/api/v2/search/${encodeURIComponent(searchTerm)}?scope=${searchScope}&audio_status=complete_or_partial`);
-      const data = await response.json();
-      setResults(data);
-    } catch (error) {
-      console.error('Search error:', error);
-    } finally {
+  useEffect(() => {
+    if (!urlTerm) {
+      setResults(null);
       setIsSearching(false);
+      return;
     }
-  };
 
-  const handleSearch = async () => {
+    let isStale = false;
+    const performSearch = async () => {
+      setIsSearching(true);
+      try {
+        const params = new URLSearchParams({ scope: urlScope, audio_status: audioStatus, exclude_show_tracks: true });
+        const response = await authFetch(`/api/v2/search/${encodeURIComponent(urlTerm)}?${params}`);
+        const data = await response.json();
+        if (!isStale) setResults(data);
+      } catch (error) {
+        if (!isStale) console.error("Search error:", error);
+      } finally {
+        if (!isStale) setIsSearching(false);
+      }
+    };
+    performSearch();
+
+    return () => {
+      isStale = true;
+    };
+  }, [urlTerm, urlScope, audioStatus]);
+
+  const handleSearch = () => {
     if (!term) return;
-    performSearch(term, scope);
     setSearchParams({ term, scope });
-  };
-
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      handleSearch();
-    }
   };
 
   const sidebarContent = (
@@ -78,19 +67,18 @@ const Search = () => {
 
       <div className="hidden-phone">
         <label className="label">Search Term</label>
-        <input
-          className="input search-term-form"
-          type="text"
+        <SearchInput
+          className="search-term-form"
           value={term}
-          onChange={(e) => setTerm(e.target.value)}
+          onChange={setTerm}
+          onSearch={handleSearch}
+          scope={scope}
           placeholder="Enter search term"
-          onKeyDown={handleKeyDown}
-          autoCapitalize="off"
         />
 
         <label className="label scope-label">Scope</label>
         <div className="select">
-          <select value={scope} onChange={(e) => setScope(e.target.value)}>
+          <select id="search-scope" value={scope} onChange={(e) => setScope(e.target.value)}>
             <option value="all">All</option>
             <option value="playlists">Playlists</option>
             <option value="shows">Shows</option>
@@ -111,10 +99,10 @@ const Search = () => {
 
   return (
     <LayoutWrapper sidebarContent={sidebarContent}>
-      {isRefetching || isSearching ? (
+      {isSearching ? (
         <Loader />
       ) : (
-        (filteredResults || results) && <SearchResults results={filteredResults || results} term={submittedTerm} />
+        results && <SearchResults results={results} term={urlTerm} />
       )}
     </LayoutWrapper>
   );
