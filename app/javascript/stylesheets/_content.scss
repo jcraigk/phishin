@@ -70,10 +70,6 @@ main {
       }
     }
 
-    .show-duration {
-      margin-top: 0.3rem;
-    }
-
     .sidebar-subtitle {
       font-size: 1.3rem;
       font-weight: bold;
@@ -624,13 +620,6 @@ main {
       opacity: 0;
     }
 
-    .audio-status-badge-container {
-      position: absolute;
-      top: 0.5rem;
-      right: 0.5rem;
-      z-index: 10;
-    }
-
     &.faded {
       .overlay {
         background: rgba(0, 0, 0, 0.7);
@@ -745,10 +734,6 @@ main {
 }
 
 @media (min-width: 1024px) {
-  .show-duration {
-    margin-top: 0.5rem
-  }
-
   .display-mobile-only {
     display: none !important;
   }

@@ -42,7 +42,7 @@ RSpec.describe Admin::RegenerateCoverArtPromptJob, :open_router do
   it "asks the chosen model for the prompts" do
     allow(CoverArtPromptService).to receive(:call).and_call_original
     described_class.new.perform(show.id, admin_job.id, "anthropic/claude-opus-5")
-    expect(CoverArtPromptService).to have_received(:call).with(show, dry_run: true, model: "anthropic/claude-opus-5")
+    expect(CoverArtPromptService).to have_received(:call).with(show, model: "anthropic/claude-opus-5")
   end
 
   it "completes the admin job" do

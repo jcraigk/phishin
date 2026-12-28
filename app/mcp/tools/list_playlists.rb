@@ -1,5 +1,5 @@
 module Tools
-  class ListPlaylists < MCP::Tool
+  class ListPlaylists < Base
     tool_name "list_playlists"
 
     description Descriptions::BASE[:list_playlists]
@@ -18,43 +18,32 @@ module Tools
           enum: %w[asc desc],
           description: "Sort order: asc or desc (default)"
         },
-        limit: { type: "integer", description: "Max playlists to return (default: 50)" }
+        limit: limit_property("playlists", default: 50),
+        offset: offset_property("playlists")
       }
     )
 
     output_schema OutputSchemas::LIST_PLAYLISTS
 
     class << self
-      def call(sort_by: "likes_count", sort_order: "desc", limit: 50)
-        result = fetch_playlists(sort_by, sort_order, limit)
-        MCP::Tool::Response.new([ { type: "text", text: result.to_json } ], structured_content: result)
+      def call(sort_by: "likes_count", sort_order: "desc", limit: 50, offset: 0)
+        result = fetch_playlists(sort_by, sort_order, limit, offset)
+        success_response(result)
       end
 
-      def fetch_playlists(sort_by, sort_order, limit)
-        if sort_by == "random"
-          build_playlists_result(sort_by, sort_order, limit)
-        else
-          cache_key = McpHelpers.cache_key_for_collection("playlists", {
-            sort_by:, sort_order:, limit:
-          })
+      def fetch_playlists(sort_by, sort_order, limit, offset)
+        cache_key = McpHelpers.cache_key_for_collection("playlists", { sort_by:, sort_order:, limit:, offset: })
 
-          Rails.cache.fetch(cache_key) do
-            build_playlists_result(sort_by, sort_order, limit)
-          end
+        cache_unless_random(sort_by, cache_key) do
+          build_playlists_result(sort_by, sort_order, limit, offset)
         end
       end
 
-      def build_playlists_result(sort_by, sort_order, limit)
+      def build_playlists_result(sort_by, sort_order, limit, offset)
         playlists = Playlist.published.includes(:user)
-        playlists = apply_sort(playlists, sort_by, sort_order)
-        playlists = playlists.limit(limit)
+        playlists, page = page_of(apply_sort(playlists, sort_by, sort_order), limit, offset)
 
-        playlist_list = playlists.map { |playlist| build_playlist_data(playlist) }
-
-        {
-          total: playlist_list.size,
-          playlists: playlist_list
-        }
+        { **page, playlists: playlists.map { |playlist| build_playlist_data(playlist) } }
       end
 
       private
@@ -79,17 +68,17 @@ module Tools
 
         case sort_by
         when "likes_count"
-          scope.order(likes_count: direction)
+          scope.order(likes_count: direction, id: :asc)
         when "tracks_count"
-          scope.order(tracks_count: direction)
+          scope.order(tracks_count: direction, id: :asc)
         when "duration"
-          scope.order(duration: direction)
+          scope.order(duration: direction, id: :asc)
         when "updated_at"
-          scope.order(updated_at: direction)
+          scope.order(updated_at: direction, id: :asc)
         when "random"
           scope.order(Arel.sql("RANDOM()"))
         else
-          scope.order(name: direction)
+          scope.order(name: direction, id: :asc)
         end
       end
     end

@@ -20,28 +20,21 @@ module PerformanceAnalysis
     end
 
     def base_tracks
-      scope = Track.joins(:show, :songs)
-                   .where.not(tracks: { set: EXCLUDED_SETS })
-                   .where(tracks: { exclude_from_stats: false })
-                   .where(shows: { published: true })
-                   .where("shows.performance_gap_value > 0")
-      apply_filters(scope)
+      apply_song_filter(apply_show_filters(Track.played.joins(:songs)))
     end
 
-    def apply_filters(scope)
+    def apply_show_filters(scope)
       scope = apply_date_filters(scope)
       scope = apply_tour_filter(scope)
-      scope = apply_song_filter(scope)
       scope = apply_venue_filter(scope)
-      scope = apply_state_filter(scope)
-      scope
+      apply_state_filter(scope)
     end
 
     def apply_date_filters(scope)
       if filters[:year]
         scope.where("EXTRACT(year FROM shows.date) = ?", filters[:year])
       elsif filters[:year_range]
-        start_year, end_year = filters[:year_range]
+        start_year, end_year = filters[:year_range].minmax
         scope.where("EXTRACT(year FROM shows.date) BETWEEN ? AND ?", start_year, end_year)
       elsif filters[:start_date] && filters[:end_date]
         scope.where(shows: { date: filters[:start_date]..filters[:end_date] })

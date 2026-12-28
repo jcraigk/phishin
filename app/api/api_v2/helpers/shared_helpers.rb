@@ -1,6 +1,8 @@
 module ApiV2::Helpers::SharedHelpers
   extend Grape::API::Helpers
 
+  MAX_PER_PAGE = 1000
+
   # Use case-insensitive ASCII-based sorting on text columns
   def apply_sort(relation, secondary_col = nil, secondary_dir = :asc)
     attribute, direction = params[:sort].split(":")
@@ -31,17 +33,7 @@ module ApiV2::Helpers::SharedHelpers
   end
 
   def current_user
-    return unless (token = headers["X-Auth-Token"])
-    decoded_token = JWT.decode(
-      token,
-      Rails.application.secret_key_base,
-      true,
-      algorithm: "HS256"
-    )
-    user_id = decoded_token[0]["sub"]
-    User.find_by(id: user_id)
-  rescue JWT::DecodeError
-    nil
+    UserFromJwtService.call(headers["X-Auth-Token"])
   end
 
   def authenticate!
@@ -145,7 +137,9 @@ module ApiV2::Helpers::SharedHelpers
   end
 
   def paginate_relation(relation)
-    relation.paginate(page: params[:page], per_page: params[:per_page])
+    relation.paginate \
+      page: [ params[:page], 1 ].max,
+      per_page: params[:per_page].clamp(1, MAX_PER_PAGE)
   end
 
   def pagination_metadata(paginated_collection)

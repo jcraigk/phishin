@@ -6,6 +6,7 @@ import Player from "../controls/Player";
 import Tooltip from "../controls/Tooltip";
 import AppModal from "../modals/AppModal";
 import { useFeedback } from "../contexts/FeedbackContext";
+import { authFetch } from "../helpers/utils";
 import { AudioFilterProvider, useAudioFilter } from "../contexts/AudioFilterContext";
 
 const initialDraftPlaylistMeta = {
@@ -47,6 +48,10 @@ const clearStoredDraft = () => {
   }
 };
 
+const clearStoredUser = () => {
+  ["jwt", "username", "usernameUpdatedAt", "email", "admin", "avatarUrl"].forEach((key) => localStorage.removeItem(key));
+};
+
 const LayoutContent = ({ props, navigate }) => {
   const navigation = useNavigation();
   const [user, setUser] = useState(null);
@@ -81,6 +86,7 @@ const LayoutContent = ({ props, navigate }) => {
         usernameUpdatedAt: props.usernameUpdatedAt,
         email: props.email,
         admin: props.admin === true || props.admin === "true",
+        avatarUrl: props.avatarUrl,
       }, "Google login successful");
     } else {
       let jwt = "";
@@ -88,6 +94,7 @@ const LayoutContent = ({ props, navigate }) => {
       let email = "";
       let usernameUpdatedAt = "";
       let admin = "";
+      let avatarUrl = null;
 
       if (typeof window !== "undefined") {
         jwt = localStorage.getItem("jwt");
@@ -95,10 +102,12 @@ const LayoutContent = ({ props, navigate }) => {
         usernameUpdatedAt = localStorage.getItem("usernameUpdatedAt");
         email = localStorage.getItem("email");
         admin = localStorage.getItem("admin");
+        avatarUrl = localStorage.getItem("avatarUrl");
       }
 
       if (jwt && username && email) {
-        setUser({ jwt, username, usernameUpdatedAt, email, admin: admin === "true" });
+        setUser({ jwt, username, usernameUpdatedAt, email, admin: admin === "true", avatarUrl });
+        verifySession(jwt);
       } else {
         setUser("anonymous");
       }
@@ -112,6 +121,11 @@ const LayoutContent = ({ props, navigate }) => {
       localStorage.setItem("usernameUpdatedAt", userData.usernameUpdatedAt);
       localStorage.setItem("email", userData.email);
       localStorage.setItem("admin", userData.admin ? "true" : "false");
+      if (userData.avatarUrl) {
+        localStorage.setItem("avatarUrl", userData.avatarUrl);
+      } else {
+        localStorage.removeItem("avatarUrl");
+      }
 
       const redirectPath = localStorage.getItem("redirectAfterLogin") || "/";
       localStorage.removeItem("redirectAfterLogin");
@@ -121,13 +135,17 @@ const LayoutContent = ({ props, navigate }) => {
     setUser(userData);
   };
 
+  const verifySession = async (jwt) => {
+    const response = await authFetch("/api/v2/auth/user").catch(() => null);
+    if (response?.status !== 401 || localStorage.getItem("jwt") !== jwt) return;
+    clearStoredUser();
+    setUser("anonymous");
+    setAlert("Your session has expired. Please log in again.");
+  };
+
   const handleLogout = () => {
     if (typeof window !== "undefined") {
-      localStorage.removeItem("jwt");
-      localStorage.removeItem("username");
-      localStorage.removeItem("usernameUpdatedAt");
-      localStorage.removeItem("email");
-      localStorage.removeItem("admin");
+      clearStoredUser();
     }
     navigate("/");
     setUser("anonymous");

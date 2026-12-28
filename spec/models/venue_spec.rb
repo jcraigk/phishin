@@ -43,18 +43,6 @@ RSpec.describe Venue do
     end
   end
 
-  describe '#long_name' do
-    subject(:venue) { build(:venue, name: 'Madison Square Garden', abbrev: 'MSG') }
-
-    before do
-      create(:venue_rename, name: 'The Dump', venue:)
-    end
-
-    it 'returns long name' do
-      expect(venue.long_name).to eq('Madison Square Garden (MSG) (aka The Dump)')
-    end
-  end
-
   describe '#location' do
     subject(:venue) { build(:venue, city: 'Miami', state: 'FL', country: 'USA') }
 

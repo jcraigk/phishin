@@ -34,6 +34,7 @@ import LayoutWrapper from "./layout/LayoutWrapper";
 import Venues from "./Venues";
 import PhoneTitle from "./PhoneTitle";
 import Pagination from "./controls/Pagination";
+import SearchInput from "./controls/SearchInput";
 import { paginationHelper } from "./helpers/pagination";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faSearch } from "@fortawesome/free-solid-svg-icons";
@@ -57,20 +58,9 @@ const VenueIndex = () => {
     navigate(`?page=1&sort=${sortOption}&first_char=${event.target.value}&per_page=${perPage}`);
   };
 
-  const handleSearchChange = (event) => {
-    setSearchTerm(event.target.value);
-  };
-
   const handleSearchSubmit = () => {
     if (!searchTerm) return;
     navigate(`/search?term=${encodeURIComponent(searchTerm)}&scope=venues`);
-  };
-
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      handleSearchSubmit();
-    }
   };
 
   const sidebarContent = (
@@ -101,13 +91,12 @@ const VenueIndex = () => {
 
       <div className="mt-6 hidden-mobile">
         <hr />
-        <input
+        <SearchInput
           id="search"
-          className="input"
-          type="text"
           value={searchTerm}
-          onChange={handleSearchChange}
-          onKeyDown={handleKeyDown}
+          onChange={setSearchTerm}
+          onSearch={handleSearchSubmit}
+          scope="venues"
           placeholder="Search venues"
         />
         <button className="button mt-4" onClick={handleSearchSubmit}>

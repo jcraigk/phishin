@@ -11,6 +11,7 @@ class UserJwtService < ApplicationService
     JWT.encode(
       {
         sub: user.id,
+        ver: user.token_version,
         exp: (Time.now + 1.year).to_i
       },
       Rails.application.secret_key_base,

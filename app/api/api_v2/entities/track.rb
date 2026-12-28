@@ -174,8 +174,9 @@ class ApiV2::Entities::Track < ApiV2::Entities::Base
       is_array: true,
       desc: "Songs associated with the track"
     } do |obj, opts|
-      obj.songs.map do |song|
-        songs_track = obj.songs_tracks.find { |st| st.song_id == song.id }
+      songs_tracks = obj.songs_tracks.index_by(&:song_id)
+      obj.songs.sort_by { songs_tracks[it.id].id }.map do |song|
+        songs_track = songs_tracks[song.id]
         ApiV2::Entities::Song.represent(song, opts.merge(songs_track:))
       end
   end

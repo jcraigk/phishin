@@ -1,9 +1,83 @@
+@use "./variables" as *;
+
+.search-input {
+  position: relative;
+}
+
+.search-suggestions {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  z-index: 30;
+  width: max-content;
+  min-width: max(100%, 16rem);
+  max-width: min(24rem, 90vw);
+  max-height: 70vh;
+  overflow-y: auto;
+  background-color: var(--card-bg);
+  border: 1px solid var(--border-gray);
+  border-radius: $radius;
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.2);
+  text-align: left;
+
+  .hilite {
+    box-shadow: none !important;
+    text-decoration: underline;
+    text-decoration-color: var(--highlight-orange);
+    text-decoration-thickness: 1px;
+    text-decoration-skip-ink: none;
+    text-underline-offset: 0.2em;
+  }
+}
+
+.search-suggestion-type {
+  padding: 0.35rem 0.8rem;
+  background-color: var(--inactive-gray);
+  color: var(--title-gray);
+  font-size: 1rem;
+  font-weight: bold;
+  line-height: 1.3;
+}
+
+.search-suggestion {
+  display: block;
+  padding: 0.4rem 0.8rem;
+  color: var(--list-item-link-color);
+  line-height: 1.3;
+  cursor: pointer;
+
+  &:hover,
+  &.is-selected {
+    background-color: var(--bg-blue);
+    color: var(--list-item-link-color);
+  }
+
+  &:last-child:not(a) {
+    border-top: 1px solid var(--border-gray);
+    padding: 0.6rem 0.8rem;
+  }
+}
+
+.search-suggestion-detail {
+  display: block;
+  color: var(--text-gray);
+  font-size: 0.85rem;
+}
+
 .search-term-form {
   max-width: 12rem;
-  margin-bottom: 1rem;
+}
+
+.search-input + .scope-label {
+  margin-top: 1rem;
 }
 
 @media (max-width: 1023px) {
+  .navbar .search-suggestions {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
   .sidebar-content .field {
     flex: 1;
     min-width: 45%;
@@ -14,7 +88,7 @@
     min-width: 45%;
   }
 
-  .search-term-form {
-    margin-bottom: 0;
+  .search-input + .scope-label {
+    margin-top: 0;
   }
 }

@@ -1,29 +1,6 @@
 {
   "ignored_warnings": [
     {
-      "warning_type": "Command Injection",
-      "warning_code": 14,
-      "fingerprint": "4608fc9884cf5b90ff0ee8be02514de80b25d5af5da74b461c4258d3a3da14c7",
-      "check_name": "Execute",
-      "message": "Possible command injection",
-      "file": "app/services/interactive_cover_art_service.rb",
-      "line": 163,
-      "link": "https://brakemanscanner.org/docs/warning_types/command_injection/",
-      "code": "system(\"timg --pixelation=iterm2 -g 120x120 \\\"#{image_url}\\\" 2>/dev/null\")",
-      "render_path": null,
-      "location": {
-        "type": "method",
-        "class": "InteractiveCoverArtService",
-        "method": "display_image_in_terminal"
-      },
-      "user_input": "image_url",
-      "confidence": "Medium",
-      "cwe_id": [
-        77
-      ],
-      "note": ""
-    },
-    {
       "warning_type": "SQL Injection",
       "warning_code": 0,
       "fingerprint": "bfb1825e20953246d5fa5c4682d2a40afb73c7ac06ce2bca98174a4253f20106",
@@ -44,7 +21,7 @@
       "cwe_id": [
         89
       ],
-      "note": ""
+      "note": "The sort param is restricted to each endpoint's SORT_COLS and asc/desc by Grape's values validation before it reaches apply_sort"
     },
     {
       "warning_type": "SQL Injection",
@@ -67,7 +44,7 @@
       "cwe_id": [
         89
       ],
-      "note": ""
+      "note": "The secondary column and direction are hardcoded symbols passed by the calling endpoint, never user input"
     },
     {
       "warning_type": "File Access",
@@ -92,5 +69,5 @@
       "note": "File.basename strips any directory parts and the file lands in a per-import staging directory; only admins can upload"
     }
   ],
-  "brakeman_version": "7.1.2"
+  "brakeman_version": "8.1.1"
 }

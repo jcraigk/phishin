@@ -30,6 +30,7 @@ import { formatNumber } from "./helpers/utils";
 import LayoutWrapper from "./layout/LayoutWrapper";
 import Songs from "./Songs";
 import Pagination from "./controls/Pagination";
+import SearchInput from "./controls/SearchInput";
 import PhoneTitle from "./PhoneTitle";
 import { paginationHelper } from "./helpers/pagination";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -48,20 +49,9 @@ const SongIndex = () => {
     handlePerPageBlurOrEnter
   } = paginationHelper(page, sortOption, perPage);
 
-  const handleSearchChange = (event) => {
-    setSearchTerm(event.target.value);
-  };
-
   const handleSearchSubmit = () => {
     if (!searchTerm) return;
     navigate(`/search?term=${encodeURIComponent(searchTerm)}&scope=songs`);
-  };
-
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      handleSearchSubmit();
-    }
   };
 
   const sidebarContent = (
@@ -82,13 +72,12 @@ const SongIndex = () => {
 
       <div className="mt-5 hidden-mobile">
         <hr />
-        <input
+        <SearchInput
           id="search"
-          className="input"
-          type="text"
           value={searchTerm}
-          onChange={handleSearchChange}
-          onKeyDown={handleKeyDown}
+          onChange={setSearchTerm}
+          onSearch={handleSearchSubmit}
+          scope="songs"
           placeholder="Search songs"
         />
         <button className="button mt-4" onClick={handleSearchSubmit}>

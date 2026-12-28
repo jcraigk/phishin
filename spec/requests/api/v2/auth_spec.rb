@@ -54,6 +54,19 @@ RSpec.describe "API v2 Auth" do
       end
     end
 
+    context "when the password is too short" do
+      it "returns a 422 error" do
+        post_api "/auth/create_user", params: {
+          username: "newuser",
+          email: "new@example.com",
+          password: "seven77",
+          password_confirmation: "seven77"
+        }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(JSON.parse(response.body)["message"]).to include("Password is too short")
+      end
+    end
+
     context "when missing required parameters" do
       it "returns a 422 error" do
         post_api "/auth/create_user", params: {
@@ -191,6 +204,32 @@ RSpec.describe "API v2 Auth" do
         json = JSON.parse(response.body, symbolize_names: true)
         expect(json[:message]).to eq("Password reset successfully")
       end
+
+      it "revokes tokens issued before the reset" do
+        headers = { "X-Auth-Token" => UserJwtService.call(user) }
+
+        post_api "/auth/reset_password", params: {
+          token:,
+          password: "newpassword",
+          password_confirmation: "newpassword"
+        }
+        get_api("/auth/user", headers:)
+
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+
+    context "with an expired token" do
+      it "returns a 401 error" do
+        travel_to(3.hours.from_now) do
+          post_api "/auth/reset_password", params: {
+            token:,
+            password: "newpassword",
+            password_confirmation: "newpassword"
+          }
+        end
+        expect(response).to have_http_status(:unauthorized)
+      end
     end
 
     context "with invalid token" do
@@ -218,6 +257,59 @@ RSpec.describe "API v2 Auth" do
 
         json = JSON.parse(response.body)
         expect(json["message"]).to eq("Password reset failed")
+      end
+    end
+  end
+
+  describe "rate limiting" do
+    let(:other_user) { create(:user) }
+
+    before { allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new) }
+
+    def login(email, password: "wrongpassword", ip: "203.0.113.5")
+      post_api "/auth/login", params: { email:, password: }, headers: { "X-Forwarded-For" => ip }
+    end
+
+    it "blocks an address after too many logins" do
+      20.times { |n| login("nobody#{n}@example.com") }
+      expect(response).to have_http_status(:unauthorized)
+
+      login(user.email, password: "password")
+      expect(response).to have_http_status(:too_many_requests)
+    end
+
+    it "leaves other addresses unaffected" do
+      21.times { |n| login("nobody#{n}@example.com") }
+
+      login(user.email, password: "password", ip: "203.0.113.6")
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "blocks an account under attack from many addresses" do
+      50.times { |n| login(user.email, ip: "198.51.100.#{n}") }
+
+      login(user.email.upcase, ip: "203.0.113.6")
+      expect(response).to have_http_status(:too_many_requests)
+    end
+
+    it "allows logins again once the window passes" do
+      21.times { |n| login("nobody#{n}@example.com") }
+
+      travel_to(16.minutes.from_now) { login(user.email, password: "password") }
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "limits signups, reset requests, and reset attempts" do
+      {
+        "/auth/create_user" => { username: "x", email: "x", password: "x", password_confirmation: "x" },
+        "/auth/request_password_reset" => { email: "nobody@example.com" },
+        "/auth/reset_password" => { token: "x", password: "x", password_confirmation: "x" }
+      }.each do |path, params|
+        10.times { post_api(path, params:) }
+        expect(response).not_to have_http_status(:too_many_requests)
+
+        post_api(path, params:)
+        expect(response).to have_http_status(:too_many_requests)
       end
     end
   end

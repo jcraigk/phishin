@@ -23,6 +23,7 @@ Rails.application.config.sorcery.configure do |config|
     user.email_delivery_method = :deliver_later
     user.reset_password_mailer = UserMailer
     user.reset_password_email_method_name = :reset_password
+    user.reset_password_expiration_period = 2.hours
     user.authentications_class = Authentication
   end
 end

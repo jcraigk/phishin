@@ -79,6 +79,29 @@ RSpec.describe "API v2 Playlists" do
       end
     end
 
+    context "when filtering without logging in" do
+      %w[mine liked].each do |filter|
+        it "returns no playlists for the #{filter} filter" do
+          get_api("/playlists", params: { filter: })
+
+          json = JSON.parse(response.body, symbolize_names: true)
+          expect(json[:playlists]).to be_empty
+          expect(json[:total_entries]).to eq(0)
+        end
+      end
+    end
+
+    context "when a liked playlist has since been made private by its owner" do
+      before { liked_playlist.update!(published: false) }
+
+      it "omits it from the liked filter" do
+        get_api_authed(user, "/playlists", params: { filter: "liked" })
+
+        json = JSON.parse(response.body, symbolize_names: true)
+        expect(json[:playlists]).to be_empty
+      end
+    end
+
     context "when sorting by likes_count in descending order" do
       it "returns playlists sorted by likes_count" do
         get_api_authed(user, "/playlists", params: { sort: "likes_count:desc" })
@@ -116,6 +139,25 @@ RSpec.describe "API v2 Playlists" do
       expect(json[:name]).to eq("Summer Jams")
       expect(json[:entries].size).to eq(2)
       expect(json[:entries].map { it[:track][:slug] }).to contain_exactly(track1.slug, track2.slug)
+    end
+
+    context "when the playlist is private" do
+      before { playlist.update!(published: false) }
+
+      it "returns it to its owner" do
+        get_api_authed(user, "/playlists/#{playlist.slug}")
+        expect(response).to have_http_status(:ok)
+      end
+
+      it "returns a 404 to another user" do
+        get_api_authed(create(:user), "/playlists/#{playlist.slug}")
+        expect(response).to have_http_status(:not_found)
+      end
+
+      it "returns a 404 to an anonymous visitor" do
+        get_api("/playlists/#{playlist.slug}")
+        expect(response).to have_http_status(:not_found)
+      end
     end
 
     context "when the user has liked a track but not the playlist" do

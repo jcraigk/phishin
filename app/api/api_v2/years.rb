@@ -60,9 +60,10 @@ class ApiV2::Years < ApiV2::Base
     def years_data
       # Preload cover to avoid N+1 queries
       cover_art_dates = COVER_ART.values.compact
-      cover_art_shows = Show.published.includes(
-        :cover_art_attachment
-      ).where(date: cover_art_dates).index_by(&:date)
+      cover_art_shows = Show.published
+                            .includes(ApiV2::Preloads::COVER_ART)
+                            .where(date: cover_art_dates)
+                            .index_by(&:date)
 
       # Calculate all statistics in batches to reduce queries
       all_periods = ERAS.values.flatten

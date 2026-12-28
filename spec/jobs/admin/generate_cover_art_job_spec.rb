@@ -5,7 +5,7 @@ RSpec.describe Admin::GenerateCoverArtJob, :open_router do
   let(:admin_job) { create(:admin_job, kind: "cover_art_generate", show:) }
   let(:image_b64) do
     Base64.strict_encode64(
-      File.binread(Rails.root.join("spec/fixtures/files/cover-art-large.jpg"))
+      File.binread(file_fixture("cover-art-large.jpg"))
     )
   end
   let(:image_response) do

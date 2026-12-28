@@ -6,14 +6,8 @@ module ApiV2::Helpers::TrafficHelper
       client: web ? "web" : "api",
       logged_in: current_user.present?,
       route: route.origin,
-      ip: web ? "" : remote_ip,
+      ip: web ? "" : ClientIpService.call(env),
       user_agent: web ? "" : request.user_agent.to_s
     )
-  end
-
-  private
-
-  def remote_ip
-    request.get_header("HTTP_CF_CONNECTING_IP").presence || (env["action_dispatch.remote_ip"] || request.ip).to_s
   end
 end

@@ -14,7 +14,7 @@ RSpec.describe "Cover art image pipeline" do # rubocop:disable RSpec/DescribeCla
   let(:show) do
     create(:show, date: "1997-11-22", venue: create(:venue, name: "Hampton Coliseum"))
   end
-  let(:fixture_path) { Rails.root.join("spec/fixtures/files/cover-art-large.jpg").to_s }
+  let(:fixture_path) { file_fixture("cover-art-large.jpg").to_s }
 
   it "processes cover art, builds the album cover, and produces every variant" do # rubocop:disable RSpec/ExampleLength, RSpec/MultipleExpectations
     CoverArtArtifacts.reset!

@@ -25,6 +25,7 @@ RSpec.configure do |config|
   config.include ActiveSupport::Testing::TimeHelpers
   config.include ApiHelper
   config.include FeatureHelpers
+  config.include QueryHelpers, type: :request
 
   config.after do
     Faker::UniqueGenerator.clear

@@ -2,7 +2,7 @@ require "rails_helper"
 
 RSpec.describe CoverArtRunLinker do
   let(:venue) { create(:venue) }
-  let(:image_path) { Rails.root.join("spec/fixtures/files/cover-art-large.jpg") }
+  let(:image_path) { file_fixture("cover-art-large.jpg") }
   let!(:parent) do
     create(:show, date: "2026-10-02", venue:, cover_art_prompt: "A gull", cover_art_model: "google/gemini-3-pro-image")
   end

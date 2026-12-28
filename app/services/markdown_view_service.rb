@@ -145,7 +145,7 @@ class MarkdownViewService < ApplicationService
   end
 
   def playlist_markdown
-    playlist = Playlist.includes(tracks: :show).find_by(slug:)
+    playlist = Playlist.published.includes(tracks: :show).find_by(slug:)
     return not_found("Playlist not found: #{slug}") unless playlist
 
     lines = []

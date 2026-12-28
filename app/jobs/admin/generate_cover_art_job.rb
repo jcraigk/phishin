@@ -21,7 +21,7 @@ class Admin::GenerateCoverArtJob
 
   def generated_blob(show, prompt, model)
     CoverArtBlobLocator.call(
-      CoverArtImageService.call(show, dry_run: true, prompt_override: prompt, model:)
+      CoverArtImageService.call(show, prompt_override: prompt, model:)
     )
   end
 end

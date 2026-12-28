@@ -45,6 +45,7 @@ class ApiV2::Venues < ApiV2::Base
     def page_of_venues
       Rails.cache.fetch(cache_key_for_collection("venues")) do
         venues = Venue.unscoped
+                      .includes(ApiV2::Preloads::VENUE)
                       .then { |v| apply_proximity_filter(v) }
                       .then { |v| apply_first_char_filter(v) }
                       .then { |v| apply_audio_status_filter_to_venues(v, params[:audio_status]) }

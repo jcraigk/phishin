@@ -125,10 +125,6 @@ class Show < ApplicationRecord
     update_column(:duration, tracks.where.not(set: %w[S P]).sum(&:duration))
   end
 
-  def date_with_dots
-    date.strftime("%Y.%m.%d")
-  end
-
   def url
     "#{App.base_url}/#{date}"
   end

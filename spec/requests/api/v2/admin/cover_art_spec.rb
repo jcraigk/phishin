@@ -19,7 +19,7 @@ RSpec.describe "API v2 Admin Cover Art" do
 
   def upload_image(filename = "candidate.png")
     ActiveStorage::Blob.create_and_upload!(
-      io: File.open(Rails.root.join("spec/fixtures/files/cover-art-large.jpg")),
+      io: File.open(file_fixture("cover-art-large.jpg")),
       filename:,
       content_type: "image/png"
     )

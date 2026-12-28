@@ -264,10 +264,6 @@ class GapService < ApplicationService
     (track1.set == "P") != (track2.set == "P")
   end
 
-  def count_performances_for_show(show)
-    show.performance_gap_value
-  end
-
   def build_slug(track)
     return nil unless track
     "#{track.show.date}/#{track.slug}"

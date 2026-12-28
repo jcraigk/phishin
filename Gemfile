@@ -1,7 +1,7 @@
 source "https://rubygems.org"
 git_source(:github) { |repo| "https://github.com/#{repo}.git" }
 
-ruby "4.0.4"
+ruby "4.0.10"
 
 gem "actionpack-action_caching"
 gem "aws-sdk-s3"
@@ -50,6 +50,7 @@ gem "will_paginate"
 group :development do
   gem "brakeman"
   gem "bullet"
+  gem "bundler-audit"
   gem "dotenv-rails"
   gem "rubocop-capybara"
   gem "rubocop-factory_bot"

@@ -1,5 +1,5 @@
 module Tools
-  class GetShow < MCP::Tool
+  class GetShow < Base
     tool_name "get_show"
 
     description Descriptions::BASE[:get_show]
@@ -8,7 +8,7 @@ module Tools
 
     input_schema(
       properties: {
-        date: { type: "string", description: "Show date (YYYY-MM-DD). Omit for random show." },
+        date: { type: "string", description: "Show date (YYYY-MM-DD). Required unless random is true." },
         random: { type: "boolean", description: "Set to true for a random show (ignores date)" }
       }
     )
@@ -37,12 +37,15 @@ module Tools
 
     class << self
       def call(date: nil, random: false)
-        show = if random || date.nil?
-          fetch_random_show
-        else
-          fetch_show(date)
+        return missing_identifier_response("date") unless random || date
+
+        parsed_date = ShowDateParser.call(date) unless random
+        unless random || parsed_date
+          return error_response("Could not read '#{date}' as a date. Use YYYY-MM-DD, such as 1997-11-22.", type: "invalid_date")
         end
-        return error_response("Show not found") unless show
+
+        show = random ? fetch_random_show : fetch_show(parsed_date.iso8601)
+        return show_not_found_response(parsed_date) unless show
 
         result = build_show_data(show)
         structured = Server::WIDGET_CLIENTS.include?(mcp_client) ? build_widget_data(show) : nil
@@ -70,10 +73,11 @@ module Tools
       def show_includes
         Show.published.includes(
           :tour,
-          tracks: [ :songs, :mp3_audio_attachment, :png_waveform_attachment, { track_tags: :tag, songs_tracks: {} } ],
+          :venue,
+          ApiV2::Preloads::COVER_ART,
+          album_cover_attachment: :blob,
           show_tags: :tag,
-          cover_art_attachment: { blob: { variant_records: { image_attachment: :blob } } },
-          album_cover_attachment: :blob
+          tracks: ApiV2::Preloads::TRACK
         )
       end
 
@@ -168,14 +172,6 @@ module Tools
             }
           end
         }
-      end
-
-      def error_response(message)
-        hint = "Try using 'search' to find shows by keyword, or 'list_shows' with year/date filters to browse available shows."
-        MCP::Tool::Response.new(
-          [ { type: "text", text: "#{message}. #{hint}" } ],
-          error: true
-        )
       end
     end
   end

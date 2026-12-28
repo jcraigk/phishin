@@ -15,8 +15,8 @@ const ResetPassword = () => {
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    if (password.length < 5) {
-      setAlert("Password must be at least 5 characters long.");
+    if (password.length < 8) {
+      setAlert("Password must be at least 8 characters long.");
       return;
     }
 

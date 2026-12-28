@@ -7,7 +7,7 @@ RSpec.describe "Admin cover art run lock", :js do
   before do
     show = create(:show, date: "2025-08-01", published: false, cover_art_parent_show_id: kickoff.id)
     show.cover_art.attach(
-      io: File.open(Rails.root.join("spec/fixtures/files/cover-art-large.jpg")),
+      io: File.open(file_fixture("cover-art-large.jpg")),
       filename: "art.jpg",
       content_type: "image/jpeg"
     )

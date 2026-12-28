@@ -254,7 +254,7 @@ const DraftPlaylistDetails = () => {
             </>
           )}
         </button>
-        {id && (
+        {id && published && (
           <button className="button" onClick={handleShare}>
             <FontAwesomeIcon icon={faShareFromSquare} className="mr-1" />
             Share
