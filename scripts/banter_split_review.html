@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Banter split review (#469)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M6 3h20a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H15l-7 7v-7H6a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z' fill='%23f5b83d'/%3E%3Cpath d='M9 10v6M23 10v6' stroke='%231f2937' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M16 0v32' stroke='%23c81e1e' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+:root { --line: #d8dce2; --muted: #667; --blue: #2563c9; --green: #1c7c3c; --red: #b3261e; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, sans-serif; color: #1b1e24; height: 100vh; display: flex; flex-direction: column; }
+header { padding: 10px 16px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+header h1 { font-size: 16px; margin: 0; }
+#progress { color: var(--muted); }
+#problem { background: var(--red); color: #fff; padding: 8px 16px; }
+main { flex: 1; display: grid; grid-template-columns: 320px 1fr; min-height: 0; }
+#list { overflow-y: auto; border-right: 1px solid var(--line); }
+#list button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid #eef0f3; background: none; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+#list button[aria-current=true] { background: #e6eefc; }
+#list small { color: var(--muted); }
+#list .approve { box-shadow: inset 4px 0 var(--green); }
+#list .skip { box-shadow: inset 4px 0 #aab; color: var(--muted); }
+#card { overflow-y: auto; padding: 18px 24px; }
+#card h2 { margin: 0 0 4px; font-size: 18px; }
+#transcript { background: #f5f6f8; border-radius: 6px; padding: 10px 12px; max-width: 900px; max-height: 130px; overflow-y: auto; }
+#plot { width: 100%; max-width: 1100px; height: 170px; display: block; background: #fafbfc; border: 1px solid var(--line); touch-action: none; cursor: pointer; }
+#plot .handle { cursor: ew-resize; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.row button, header button, select { font: inherit; padding: 5px 11px; border: 1px solid #b9bfc9; border-radius: 6px; background: #fff; cursor: pointer; }
+.row button:disabled { opacity: .45; cursor: default; }
+#approve[aria-pressed=true] { background: var(--green); color: #fff; }
+#skip[aria-pressed=true] { background: #667; color: #fff; }
+.key { color: var(--muted); font-size: 12px; }
+.legend b { font-weight: 600; }
+</style>
+<header>
+  <h1>Banter split review</h1>
+  <select id="section" aria-label="Section"></select>
+  <select id="year" aria-label="Year"></select>
+  <select id="status" aria-label="Status">
+    <option value="todo">Undecided</option><option value="approve">Approved</option>
+    <option value="skip">Skipped</option><option value="all">All</option>
+  </select>
+  <span id="progress"></span>
+  <button id="export">Export approved.json</button>
+  <button id="import">Import</button><input id="file" type="file" accept=".json" hidden>
+</header>
+<div id="problem" role="alert" hidden></div>
+<main>
+  <nav id="list" aria-label="Breaks"></nav>
+  <section id="card"></section>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const DATA = JSON.parse(document.getElementById('data').textContent);
+const PREFIX = 'banter-split-469:';
+const SECTIONS = {
+  talk: 'Stage talk', suspect: 'Suspect: may be a quiet song', merge: 'Move into existing Banter',
+};
+const $ = id => document.getElementById(id);
+const byId = new Map(DATA.items.map(item => [item.id, item]));
+const saved = new Map();
+let current = null, audio = new Audio(), stopAt = null;
+
+const problem = text => { $('problem').textContent = text; $('problem').hidden = false; };
+const readSaved = id => {
+  const raw = localStorage.getItem(PREFIX + id);
+  if (raw) saved.set(id, JSON.parse(raw)); else saved.delete(id);
+};
+const save = (id, change) => {
+  const next = { ...saved.get(id), ...change, at: Date.now() };
+  saved.set(id, next);
+  try { localStorage.setItem(PREFIX + id, JSON.stringify(next)); }
+  catch (e) { problem('This browser is not saving your decisions. Export before you close the page.'); }
+};
+try { byId.forEach((_, id) => readSaved(id)); }
+catch (e) { problem('This browser is not saving your decisions. Export before you close the page.'); }
+window.addEventListener('storage', e => {
+  if (!e.key || !e.key.startsWith(PREFIX)) return;
+  const id = e.key.slice(PREFIX.length);
+  if (!byId.has(id)) return;
+  readSaved(id);
+  drawList();
+  if (current && current.id === id) drawCard();
+});
+
+const cuts = item => {
+  const s = saved.get(item.id) || {};
+  return { start: s.start ?? item.start, end: s.end ?? item.end };
+};
+const decision = item => (saved.get(item.id) || {}).decision;
+const mmss = s => {
+  const tenths = Math.round(s * 10);
+  return `${Math.floor(tenths / 600)}:${(tenths % 600 / 10).toFixed(1).padStart(4, '0')}`;
+};
+const trackCuts = item => {
+  const { start, end } = cuts(item);
+  return {
+    a: item.a && !item.a.fixed && item.joint - start > 0.05 ? item.a_from + start : null,
+    b: item.b && !item.b.fixed && end - item.joint > 0.05 ? end - item.joint : null,
+  };
+};
+const canMove = (item, which) => { const side = which === 'start' ? item.a : item.b; return !!side && !side.fixed; };
+const setCut = (item, which, time) => {
+  if (!canMove(item, which)) return;
+  const value = which === 'start' ? Math.min(Math.max(time, 0), item.joint)
+    : Math.max(Math.min(time, item.length), item.joint);
+  save(item.id, { [which]: Math.round(value * 100) / 100 });
+};
+
+const visible = () => DATA.items.filter(item =>
+  item.section === $('section').value &&
+  ($('year').value === 'all' || item.date.startsWith($('year').value)) &&
+  ($('status').value === 'all' || ($('status').value === 'todo' ? !decision(item) : decision(item) === $('status').value)));
+
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter(c => c != null));
+  return node;
+};
+const svg = (tag, attrs) => {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+};
+const name = side => side ? side.title : null;
+const label = item => `${name(item.a) || 'Set start'} / ${name(item.b) || 'Set end'}`;
+
+function drawList() {
+  const shown = visible();
+  $('list').replaceChildren(...shown.map(item => {
+    const button = el('button', { className: decision(item) || '', onclick: () => open(item) },
+      label(item), el('br'), el('small', { textContent: `${item.date} · ${(cuts(item).end - cuts(item).start).toFixed(0)}s` }));
+    button.setAttribute('aria-current', current === item);
+    return button;
+  }));
+  const inSection = DATA.items.filter(item => item.section === $('section').value);
+  const count = d => inSection.filter(item => decision(item) === d).length;
+  $('progress').textContent = `${count('approve')} approved, ${count('skip')} skipped, ` +
+    `${inSection.length - count('approve') - count('skip')} left of ${inSection.length}`;
+}
+
+function open(item) {
+  audio.pause();
+  current = item;
+  if (item) { audio.src = `clips/${item.id}.ogg`; audio.preload = 'auto'; }
+  drawList();
+  drawCard();
+  $('list').querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
+}
+
+const play = (from, to) => { audio.currentTime = Math.max(0, from); stopAt = to; audio.play(); };
+const toggle = () => { stopAt = null; if (audio.paused) audio.play(); else audio.pause(); };
+const hearCut = which => { const t = cuts(current)[which]; play(t - 4, t + 4); };
+const hearBanter = () => { const { start, end } = cuts(current); play(start, end); };
+function decide(value) {
+  const { a, b } = trackCuts(current);
+  if (value === 'approve' && a === null && b === null) return;
+  const shown = visible(), index = shown.indexOf(current);
+  const same = decision(current) === value;
+  save(current.id, { decision: same ? null : value });
+  if (same) { drawList(); drawCard(); return; }
+  open(shown.slice(index + 1).concat(shown.slice(0, Math.max(index, 0))).find(item => !decision(item)) || current);
+}
+function step(by) {
+  const shown = visible(), index = shown.indexOf(current);
+  const next = shown[index < 0 ? 0 : index + by];
+  if (next) open(next);
+}
+
+function drawCard() {
+  if (!current) { $('card').replaceChildren(el('p', { textContent: 'Nothing left here. Pick another section, year or status.' })); return; }
+  const item = current, { start, end } = cuts(item), at = trackCuts(item);
+  const link = (side, cut, before) => side && el('span', {},
+    el('a', { href: side.share_url, target: '_blank', rel: 'noopener', textContent: `${side.position}. ${side.title}` }),
+    cut === null ? ' (not cut)' : before ? ` ends at ${mmss(cut)}` : ` starts at ${mmss(cut)}`);
+  const plot = svg('svg', { id: 'plot', viewBox: `0 0 ${item.length} 100`, preserveAspectRatio: 'none' });
+  plot.append(svg('rect', { id: 'span', y: 0, height: 100, x: start, width: Math.max(0, end - start), fill: '#ffd98a', opacity: .45 }));
+  const curve = (values, colour, scale) => {
+    let path = '', pen = false;
+    values.forEach((v, i) => {
+      if (v === null) { pen = false; return; }
+      path += `${pen ? 'L' : 'M'}${(i + .5) * item.length / values.length} ${100 - scale(v)}`; pen = true;
+    });
+    plot.append(svg('path', { d: path, fill: 'none', stroke: colour, 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke' }));
+  };
+  curve(item.curves.rms_db, '#9aa3af', v => Math.min(100, Math.max(0, (v + 60) * 100 / 60)));
+  curve(item.curves.speech, '#1c7c3c', v => v);
+  curve(item.curves.music, '#2563c9', v => v);
+  const vline = (x, attrs) => svg('line', { x1: x, x2: x, y1: 0, y2: 100, 'vector-effect': 'non-scaling-stroke', ...attrs });
+  plot.append(vline(item.joint, { stroke: '#111', 'stroke-width': 1.5, 'stroke-dasharray': '4 4' }));
+  for (const which of ['start', 'end']) {
+    if (!canMove(item, which)) continue;
+    plot.append(vline(cuts(item)[which], { stroke: '#b3261e', 'stroke-width': 2 }));
+    plot.append(vline(cuts(item)[which], { class: 'handle', 'data-which': which, stroke: 'transparent', 'stroke-width': 16 }));
+  }
+  plot.append(vline(audio.currentTime || 0, { id: 'head', stroke: '#d6336c', 'stroke-width': 2 }));
+  const time = e => { const r = $('plot').getBoundingClientRect(); return (e.clientX - r.left) / r.width * item.length; };
+  plot.addEventListener('pointerdown', e => {
+    const which = e.target.dataset.which;
+    if (!which) { play(time(e), null); return; }
+    e.preventDefault();
+    const move = m => { setCut(item, which, time(m)); drawCard(); };
+    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); drawList(); };
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
+  });
+  const button = (text, key, onclick, props = {}) => el('button', { onclick, ...props }, `${text} `, el('span', { className: 'key', textContent: key }));
+  const here = which => () => { setCut(item, which, audio.currentTime); drawList(); drawCard(); };
+  const moved = saved.get(item.id)?.start !== undefined || saved.get(item.id)?.end !== undefined;
+  const approve = button('Approve', 'A', () => decide('approve'), { id: 'approve', disabled: at.a === null && at.b === null });
+  const skip = button('Skip', 'S', () => decide('skip'), { id: 'skip' });
+  approve.setAttribute('aria-pressed', decision(item) === 'approve');
+  skip.setAttribute('aria-pressed', decision(item) === 'skip');
+  $('card').replaceChildren(
+    el('h2', { textContent: label(item) }),
+    el('div', {}, `${item.date}, ${item.set} · `, link(item.a, at.a, true), item.a && item.b ? ' · ' : null, link(item.b, at.b, false)),
+    el('p', { id: 'summary', textContent: `${item.section === 'merge' ? 'Moves' : 'New Banter track:'} ${(end - start).toFixed(1)}s${item.section === 'merge' ? ' into the Banter track' : ''}` }),
+    el('p', { id: 'transcript', textContent: item.transcript || 'No words heard.' }),
+    plot,
+    el('div', { className: 'row legend' }, el('b', { style: 'color:#2563c9', textContent: 'music' }), el('b', { style: 'color:#1c7c3c', textContent: 'speech' }),
+      el('b', { style: 'color:#7b8491', textContent: 'loudness' }), el('span', { className: 'key', textContent: 'Shaded: the banter. Red: cuts, drag to move. Dashed: where the tracks split today. Click to play from there.' })),
+    el('div', { className: 'row' }, button('Play / pause', 'Space', toggle), button('Hear first cut', '1', () => hearCut('start')),
+      button('Hear second cut', '2', () => hearCut('end')), button('Hear the banter', '3', hearBanter)),
+    el('div', { className: 'row' }, button('First cut here', '[', here('start'), { disabled: !canMove(item, 'start') }),
+      button('Second cut here', ']', here('end'), { disabled: !canMove(item, 'end') }),
+      button('Reset cuts', '', () => { save(item.id, { start: undefined, end: undefined }); drawList(); drawCard(); }, { disabled: !moved })),
+    el('div', { className: 'row' }, approve, skip, button('Back', 'K', () => step(-1)), button('Next', 'J', () => step(1))));
+}
+
+const tick = () => {
+  if (stopAt !== null && audio.currentTime >= stopAt) { audio.pause(); stopAt = null; }
+  const head = $('head');
+  if (head) { head.setAttribute('x1', audio.currentTime); head.setAttribute('x2', audio.currentTime); }
+  if (!audio.paused) requestAnimationFrame(tick);
+};
+audio.addEventListener('play', tick);
+audio.addEventListener('seeked', tick);
+audio.addEventListener('error', () => { if (current) problem(`The clip for ${label(current)} (${current.date}) did not load.`); });
+
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || !current || e.target.matches('select, input')) return;
+  const keys = {
+    ' ': toggle, 1: () => hearCut('start'), 2: () => hearCut('end'), 3: hearBanter,
+    '[': () => { setCut(current, 'start', audio.currentTime); drawList(); drawCard(); },
+    ']': () => { setCut(current, 'end', audio.currentTime); drawList(); drawCard(); },
+    a: () => decide('approve'), s: () => decide('skip'), j: () => step(1), k: () => step(-1),
+  };
+  const action = keys[e.key.toLowerCase()];
+  if (action) { e.preventDefault(); action(); }
+});
+
+const round = v => v === null ? null : Math.round(v * 1000) / 1000;
+$('export').onclick = () => {
+  const approved = DATA.items.filter(item => decision(item) === 'approve').map(item => {
+    const at = trackCuts(item);
+    return { id: item.id, date: item.date, kind: item.section === 'merge' ? 'merge' : 'split',
+      a: item.a && { id: item.a.id, title: item.a.title, duration_s: item.a.duration_s, cut_s: round(at.a) },
+      b: item.b && { id: item.b.id, title: item.b.title, duration_s: item.b.duration_s, cut_s: round(at.b) } };
+  });
+  const body = JSON.stringify({ approved, decisions: Object.fromEntries(saved) }, null, 2);
+  const a = el('a', { href: URL.createObjectURL(new Blob([body], { type: 'application/json' })), download: 'approved.json' });
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+$('import').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const file = $('file').files[0];
+  $('file').value = '';
+  if (!file) return;
+  let decisions;
+  try { decisions = JSON.parse(await file.text()).decisions; } catch (e) { decisions = null; }
+  if (!decisions) { problem('That file is not an export from this page.'); return; }
+  for (const [id, theirs] of Object.entries(decisions)) {
+    if (!byId.has(id) || (saved.get(id)?.at || 0) >= theirs.at) continue;
+    saved.set(id, theirs);
+    localStorage.setItem(PREFIX + id, JSON.stringify(theirs));
+  }
+  refresh();
+};
+
+for (const [key, text] of Object.entries(SECTIONS)) {
+  $('section').append(el('option', { value: key, textContent: `${text} (${DATA.items.filter(i => i.section === key).length})` }));
+}
+$('year').append(el('option', { value: 'all', textContent: 'All years' }),
+  ...[...new Set(DATA.items.map(i => i.date.slice(0, 4)))].sort().map(y => el('option', { value: y, textContent: y })));
+const refresh = () => { const shown = visible(); open(shown.includes(current) ? current : shown[0] || null); };
+for (const id of ['section', 'year', 'status']) $(id).onchange = () => { $(id).blur(); refresh(); };
+refresh();
+</script>
+</html>

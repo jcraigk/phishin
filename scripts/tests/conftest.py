@@ -25,3 +25,8 @@ def aea():
 @pytest.fixture(scope="session")
 def bsa():
     return load_script("audio_banter_split_analysis")
+
+
+@pytest.fixture(scope="session")
+def review():
+    return load_script("banter_split_review")
