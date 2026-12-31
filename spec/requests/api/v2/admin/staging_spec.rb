@@ -383,6 +383,14 @@ RSpec.describe "API v2 Admin Staging" do
       expect(response).to have_http_status(:created)
     end
 
+    it "422s without touching staging when the show is already staged" do
+      stage!
+      expect { import! }.not_to change(Admin::IngestStagingJob.jobs, :size)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(body["message"]).to include("already staged")
+      expect(show.staged_tracks.count).to eq(2)
+    end
+
     it "422s for a published show with audio" do
       show.update!(venue: create(:venue), tour: create(:tour), published: true)
       create(:track, show:, position: 1)

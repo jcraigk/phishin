@@ -195,6 +195,9 @@ class ApiV2::Admin::Staging < ApiV2::Admin::Base
       created = show.nil?
       show ||= Show.create_draft!(date)
       ensure_importable!(show)
+      if show.staging?
+        error!({ message: "Show #{show.date} is already staged; discard that import before starting another" }, 422)
+      end
       enqueue_job("ingest", Admin::IngestStagingJob, show:, args: [ signed_ids, archive_item, created ])
         .merge(date: show.date.iso8601)
     end

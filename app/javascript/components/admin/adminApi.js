@@ -65,6 +65,16 @@ class JobCancelledError extends Error {
 
 export const isJobCancelled = (error) => Boolean(error && error.cancelled);
 
+class JobFailedError extends Error {
+  constructor(job) {
+    super(job.message || "Job failed");
+    this.name = "JobFailedError";
+    this.failed = true;
+  }
+}
+
+export const isJobFailed = (error) => Boolean(error && error.failed);
+
 const formatElapsed = (ms) => {
   const seconds = Math.round(ms / 1000);
   if (seconds < 60) return `${seconds}s`;
@@ -122,7 +132,7 @@ export const pollJob = (
       if (job.status === "done") return finish(resolve, job);
       if (job.status === "cancelled") return finish(reject, new JobCancelledError(job));
       if (job.status === "failed") {
-        return finish(reject, new Error(job.message || "Job failed"));
+        return finish(reject, new JobFailedError(job));
       }
 
       const elapsedMs = Date.now() - startedAt;

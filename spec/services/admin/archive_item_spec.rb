@@ -105,6 +105,59 @@ RSpec.describe Admin::ArchiveItem do
       expect(Dir.glob(dir.join("*.part"))).to be_empty
     end
 
+    describe "mirrors" do
+      let(:item) { described_class.new(identifier) }
+      let(:first) { "https://ia601605.us.archive.org/27/items/#{identifier}/ph2024-07-19d1t01.flac" }
+      let(:urls) { [] }
+
+      before do
+        metadata.merge!(d1: "ia601605.us.archive.org", d2: "ia801605.us.archive.org", dir: "/27/items/#{identifier}")
+      end
+
+      def serve(failing: [], content: "flac bytes")
+        allow(item).to receive(:system) do |*args|
+          urls << args.last
+          next false if failing.any? { args.last.include?(it) }
+          File.write(args[-2], content)
+          true
+        end
+      end
+
+      it "gives up on a mirror that is too slow" do
+        serve
+        item.download_to(dir)
+        expect(item).to have_received(:system).with(
+          "curl", "-sfL", "--globoff", "--connect-timeout", "10", "--speed-limit", "1000000", "--speed-time", "15",
+          "-o", anything, first
+        )
+      end
+
+      it "moves to the other mirror and stays there for the remaining files" do
+        serve(failing: [ "ia601605" ])
+        item.download_to(dir)
+        expect(urls.map { URI(it).host })
+          .to eq(%w[ia601605.us.archive.org ia801605.us.archive.org ia801605.us.archive.org])
+      end
+
+      it "falls back to the standard download url when every mirror fails" do
+        serve(failing: %w[ia601605 ia801605])
+        item.download_to(dir)
+        expect(urls.last(2).map { URI(it).host }).to eq(%w[archive.org archive.org])
+      end
+
+      it "rejects a download whose checksum does not match" do
+        metadata[:files].first(2).each { it[:md5] = Digest::MD5.hexdigest("flac bytes") }
+        serve(content: "truncated")
+        expect { item.download_to(dir) }.to raise_error(described_class::DownloadError)
+      end
+
+      it "accepts a download whose checksum matches" do
+        metadata[:files].first(2).each { it[:md5] = Digest::MD5.hexdigest("flac bytes") }
+        serve
+        expect(item.download_to(dir).size).to eq(2)
+      end
+    end
+
     it "downloads a hostile file name into the directory by its basename only" do
       metadata[:files] = [ { name: "../../escape.flac", format: "Flac" } ]
       item = described_class.new(identifier)

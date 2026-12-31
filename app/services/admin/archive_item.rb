@@ -6,6 +6,9 @@ class Admin::ArchiveItem
   LOSSLESS = [ "Flac", "24bit Flac", "Shorten", "WAVE", "AIFF", "Apple Lossless Audio" ].freeze
   LOSSY = [ "VBR MP3", "MP3", "64Kbps MP3", "128Kbps MP3" ].freeze
 
+  MIN_MIRROR_BYTES_PER_S = 1_000_000
+  SLOW_MIRROR_AFTER_S = 15
+
   IDENTIFIER = /\A[A-Za-z0-9._-]+\z/
 
   class NotFoundError < StandardError; end
@@ -55,7 +58,7 @@ class Admin::ArchiveItem
     files.each_with_index.map do |file, index|
       yield(file["name"], index, files.size) if block_given?
       dest = File.join(dir, File.basename(file["name"]))
-      fetch(file["name"], dest)
+      fetch(file, dest)
       dest
     end
   end
@@ -82,16 +85,46 @@ class Admin::ArchiveItem
     end
   end
 
-  def fetch(name, dest)
-    url = format(DOWNLOAD_URL, identifier, URI::RFC2396_PARSER.escape(name))
+  def fetch(file, dest)
+    name = file["name"]
     tmp = "#{dest}.part"
-    3.times do |attempt|
-      break if system("curl", "-sfL", "--globoff", "--retry", "2", "-o", tmp, url)
-      if attempt == 2
-        FileUtils.rm_f(tmp)
-        raise DownloadError, "download of #{name} failed after 3 attempts"
-      end
+    unless fetch_from_mirror(file, tmp) || fetch_from_default(file, tmp)
+      FileUtils.rm_f(tmp)
+      raise DownloadError, "download of #{name} failed after 3 attempts"
     end
     File.rename(tmp, dest)
+  end
+
+  def fetch_from_mirror(file, tmp)
+    until mirrors.empty?
+      url = "#{mirrors.first}/#{escape(file["name"])}"
+      return true if curl(
+        "--connect-timeout", "10", "--speed-limit", MIN_MIRROR_BYTES_PER_S.to_s,
+        "--speed-time", SLOW_MIRROR_AFTER_S.to_s, "-o", tmp, url
+      ) && intact?(file, tmp)
+      mirrors.shift
+    end
+    false
+  end
+
+  def fetch_from_default(file, tmp)
+    url = format(DOWNLOAD_URL, identifier, escape(file["name"]))
+    3.times.any? { curl("--retry", "2", "-o", tmp, url) && intact?(file, tmp) }
+  end
+
+  def mirrors
+    @mirrors ||= metadata.values_at("d1", "d2").compact_blank.uniq.map { "https://#{it}#{metadata["dir"]}" }
+  end
+
+  def curl(*args)
+    system("curl", "-sfL", "--globoff", *args)
+  end
+
+  def intact?(file, path)
+    file["md5"].blank? || Digest::MD5.file(path).hexdigest == file["md5"]
+  end
+
+  def escape(name)
+    URI::RFC2396_PARSER.escape(name)
   end
 end

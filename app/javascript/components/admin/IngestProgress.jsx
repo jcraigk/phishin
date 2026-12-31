@@ -2,8 +2,8 @@ import React, { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import Spinner from "./Spinner";
-import { STOP_IMPORT_CONFIRM } from "./messages";
-import { adminPost, pollJob, isPollAbort, isJobCancelled } from "./adminApi";
+import { STOP_IMPORT_CONFIRM, lostImportMessage } from "./messages";
+import { adminPost, pollJob, isPollAbort, isJobCancelled, isJobFailed } from "./adminApi";
 
 const IngestProgress = ({ jobId, title, onDone, onCancelled, onError }) => {
   const [status, setStatus] = useState(null);
@@ -14,13 +14,13 @@ const IngestProgress = ({ jobId, title, onDone, onCancelled, onError }) => {
     pollJob(jobId, {
       onUpdate: setStatus,
       signal: controller.signal,
-      timeoutMs: 2 * 60 * 60 * 1000,
+      timeoutMs: 12 * 60 * 60 * 1000,
     })
       .then(() => onDone())
       .catch((e) => {
         if (isPollAbort(e)) return;
         if (isJobCancelled(e)) onCancelled();
-        else onError(e.message);
+        else onError(isJobFailed(e) ? e.message : lostImportMessage(e.message));
       });
     return () => controller.abort();
   }, [jobId]);
