@@ -272,6 +272,14 @@
   color: var(--error-red);
 }
 
+.admin-staging > .admin-error {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0.5rem 0;
+  background-color: var(--bg-gray);
+}
+
 .admin-card-narrow {
   width: 100%;
   max-width: 40rem;

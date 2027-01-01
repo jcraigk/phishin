@@ -7,7 +7,7 @@ import WaveformScrubber from "./WaveformScrubber";
 import StagedTrackRow from "./StagedTrackRow";
 import useJobRunner from "./useJobRunner";
 import { StagingPlayer } from "./StagingPlayer";
-import { adminPatch, adminPost, adminPut, adminDelete } from "./adminApi";
+import { adminGet, adminPatch, adminPost, adminPut, adminDelete } from "./adminApi";
 import { playbackHost, round1, viewWindow } from "./stagingMath";
 import { setName, groupBySet, withPendingSets, addableSets as computeAddableSets } from "./sets";
 import AddSetMenu from "./AddSetMenu";
@@ -110,6 +110,17 @@ const StagingEditor = () => {
     };
   };
 
+  // A reply can be lost after the server has saved the change, so a failed edit
+  // re-reads the show rather than leave the old rows on screen.
+  const refreshAfter = async (failure) => {
+    try {
+      setShow(await adminGet(`/shows/${show.date}`));
+      if (!failure.status) setError(`${failure.message}. The tracks below are what the server has now.`);
+    } catch {
+      setError(`${failure.message}. Reload the page before trying again.`);
+    }
+  };
+
   const apply = (setter) => async (request) => {
     setError(null);
     setBusy(true);
@@ -119,6 +130,7 @@ const StagingEditor = () => {
       if (setter) setter(payload);
     } catch (e) {
       setError(e.message);
+      await refreshAfter(e);
     } finally {
       setBusy(false);
     }
