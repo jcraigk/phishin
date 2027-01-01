@@ -104,6 +104,22 @@ RSpec.describe Admin::IngestStagingJob do
       expect(show.staged_sources.order(:position).map(&:filename)).to eq([ "d1t01.flac", "d1t02.flac" ])
     end
 
+    it "records the files a fingerprint list names that did not arrive" do
+      File.write(fixtures.join("show.ffp.txt"), %w[d1t01 d1t02].map { "#{it}.flac:#{'a' * 32}" }.join("\n"))
+      ids = [ upload("d1t01.flac", "audio/flac"), upload("show.ffp.txt", "text/plain") ]
+      described_class.new.perform(show.id, admin_job.id, ids, nil)
+      expect(admin_job.reload.status).to eq("done")
+      expect(admin_job.payload["missing"]).to eq([ "d1t02.flac" ])
+      expect(show.reload.taper_notes).to be_nil
+    end
+
+    it "titles tracks from the tags inside the files" do
+      tagged = fixtures.join("tagged.flac")
+      system("ffmpeg", "-y", "-v", "error", "-i", fixtures.join("d1t01.flac").to_s, "-metadata", "title=Mystery Jam", tagged.to_s, exception: true)
+      described_class.new.perform(show.id, admin_job.id, [ upload("tagged.flac", "audio/flac") ], nil)
+      expect(show.staged_tracks.sole.title).to eq("Mystery Jam")
+    end
+
     it "keeps an uploaded filename with a path component inside the incoming directory" do
       signed = ActiveStorage::Blob.create_and_upload!(
         io: File.open(fixtures.join("d1t01.flac")), filename: "nested/../escape.flac", content_type: "audio/flac"
@@ -130,7 +146,7 @@ RSpec.describe Admin::IngestStagingJob do
 
   describe "from an archive.org item" do
     it "downloads the item, records its url, and uses its description as notes" do
-      item = instance_double(Admin::ArchiveItem, description: "From the item", details_url: "https://archive.org/details/x")
+      item = instance_double(Admin::ArchiveItem, description: "From the item", headline: "x", source_url: "https://archive.org/details/x")
       allow(Admin::ArchiveItem).to receive(:new).with("x").and_return(item)
       allow(item).to receive(:download_to) do |incoming|
         %w[d1t01.flac d1t02.flac].map { FileUtils.cp(fixtures.join(it), incoming); File.join(incoming, it) }
@@ -144,7 +160,7 @@ RSpec.describe Admin::IngestStagingJob do
     end
 
     it "titles the tracks from the item description" do
-      item = instance_double(Admin::ArchiveItem, description: "Disc 1\n01. Ghost\n02. Tuning", details_url: "https://archive.org/details/x")
+      item = instance_double(Admin::ArchiveItem, description: "Disc 1\n01. Ghost\n02. Tuning", headline: "x", source_url: "https://archive.org/details/x")
       allow(Admin::ArchiveItem).to receive(:new).with("x").and_return(item)
       allow(item).to receive(:download_to) do |incoming|
         %w[d1t01.flac d1t02.flac].map { FileUtils.cp(fixtures.join(it), incoming); File.join(incoming, it) }
@@ -153,6 +169,31 @@ RSpec.describe Admin::IngestStagingJob do
       described_class.new.perform(show.id, admin_job.id, [], "x")
 
       expect(show.staged_tracks.order(:position).map(&:title)).to eq([ "Ghost", "Tuning" ])
+    end
+  end
+
+  describe "from a Google Drive folder" do
+    let(:link) { "https://drive.google.com/drive/folders/abc" }
+    let(:item) { instance_double(Admin::DriveFolder, headline: "Taper folder", source_url: nil, description: "") }
+
+    before { allow(Admin::DriveFolder).to receive(:new).with(link).and_return(item) }
+
+    def import(*names)
+      allow(item).to receive(:download_to) { |incoming| names.each { FileUtils.cp(fixtures.join(it), incoming) } }
+      described_class.new.perform(show.id, admin_job.id, [], link)
+    end
+
+    it "uses the folder's notes and never records the link" do
+      import("d1t01.flac", "notes.txt")
+      expect(show.reload.taper_notes).to eq("Taper: someone")
+      expect(show.staging_source_url).to be_nil
+      expect(admin_job.reload.payload["headline"]).to eq("Taper folder")
+      expect(admin_job.payload.to_json).not_to include("drive.google.com")
+    end
+
+    it "unpacks a zip found in the folder" do
+      import("show.zip")
+      expect(show.staged_sources.order(:position).map(&:filename)).to eq([ "d1t01.flac", "d1t02.flac" ])
     end
   end
 

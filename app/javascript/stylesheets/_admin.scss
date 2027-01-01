@@ -406,6 +406,17 @@
 
   .admin-file-status {
     flex-shrink: 0;
+    max-width: 80%;
+    text-align: right;
+
+    &.is-failed {
+      color: var(--error-red);
+    }
+
+    button {
+      margin: 0 0 0 0.5rem;
+      padding: 0.1rem 0.5rem;
+    }
   }
 }
 

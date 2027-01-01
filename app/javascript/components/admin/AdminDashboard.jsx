@@ -194,7 +194,7 @@ const AdminDashboard = () => {
           count={drafts?.length}
           action={
             <span className="admin-card-actions">
-              <button type="button" title="Stage a new show from archive.org or uploaded files" onClick={() => navigate("/admin/import")}>
+              <button type="button" title="Stage a new show from archive.org, Google Drive or uploaded files" onClick={() => navigate("/admin/import")}>
                 <FontAwesomeIcon icon={faCloudArrowUp} /> Import show
               </button>
               <button type="button" title="Browse every show by date" onClick={() => navigate("/admin/shows")}>

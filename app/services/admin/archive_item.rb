@@ -49,7 +49,15 @@ class Admin::ArchiveItem
     CGI.unescapeHTML(text).gsub(/[ \t]*\n/, "\n").gsub(/\n{3,}/, "\n\n").strip
   end
 
-  def details_url
+  def headline
+    identifier
+  end
+
+  def choices
+    []
+  end
+
+  def source_url
     format(DETAILS_URL, identifier)
   end
 

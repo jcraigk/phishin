@@ -69,7 +69,7 @@ RSpec.describe Admin::ArchiveItem do
   end
 
   it "links to the details page" do
-    expect(described_class.new(identifier).details_url).to eq("https://archive.org/details/ph2024-07-19.flac16")
+    expect(described_class.new(identifier).source_url).to eq("https://archive.org/details/ph2024-07-19.flac16")
   end
 
   describe "#download_to" do

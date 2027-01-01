@@ -470,6 +470,10 @@ const StagingEditor = () => {
     <div className="admin-staging">
       {(error || jobError) && <p className="admin-error">{error || jobError}</p>}
 
+      {staging.missing_tracks?.length > 0 && (
+        <IssueList issues={staging.missing_tracks} noun="track" label="missing from this import" />
+      )}
+
       <div className="admin-tracks-toolbar">
         <AddSetMenu
           options={addableSets}

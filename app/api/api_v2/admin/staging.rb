@@ -4,33 +4,44 @@ class ApiV2::Admin::Staging < ApiV2::Admin::Base
   before { authenticate_admin! }
 
   EDGE_TOLERANCE_S = 0.002
+  NO_DATE_MESSAGE = "Could not find a show date. Enter it and try again.".freeze
 
   namespace :admin do
     resource :shows do
-      desc "Ingest an archive.org item, deriving the show date from it", hidden: true
+      desc "Ingest an archive.org item or Google Drive folder, deriving the show date from it", hidden: true
       params do
         requires :url, type: String
+        optional :date, type: Date
+        optional :whole, type: Boolean, default: false
       end
-      post "archive_import" do
-        item = Admin::ArchiveItem.new(params[:url])
-        error!({ message: "Could not find a date on that archive.org item" }, 422) if item.date.blank?
-        start_ingest(item.date, archive_item: item.identifier)
-      rescue Admin::ArchiveItem::NotFoundError, ArgumentError => e
+      post "link_import" do
+        item = Admin::ImportLink.for(params[:url])
+        choices = params[:whole] ? [] : item.choices
+        if choices.any?
+          status 200
+          next { choices: }
+        end
+        date = params[:date] || item.date
+        error!({ message: NO_DATE_MESSAGE }, 422) if date.blank?
+        start_ingest(date, link: params[:url].strip)
+      rescue Admin::ArchiveItem::NotFoundError, Admin::DriveFolder::Error, Admin::UploadDateSniffer::ConflictError,
+             ArgumentError => e
         error!({ message: e.message }, 422)
       end
 
       desc "Ingest uploaded files, deriving the show date from them", hidden: true
       params do
         requires :signed_ids, type: Array[String]
+        optional :date, type: Date
       end
       post "upload_import" do
         error!({ message: "Upload at least one file" }, 422) if params[:signed_ids].empty?
         blobs = params[:signed_ids].map { find_signed_blob(it) }
-        date = Admin::UploadDateSniffer.call(blobs)
-        if date.blank?
-          error!({ message: "Could not find a show date in the upload; include taper notes with the date" }, 422)
-        end
+        date = params[:date] || Admin::UploadDateSniffer.call(blobs)
+        error!({ message: NO_DATE_MESSAGE }, 422) if date.blank?
         start_ingest(date, signed_ids: params[:signed_ids])
+      rescue Admin::UploadDateSniffer::ConflictError => e
+        error!({ message: e.message }, 422)
       end
 
       namespace ":date/staging", requirements: DATE do
@@ -190,7 +201,7 @@ class ApiV2::Admin::Staging < ApiV2::Admin::Base
   end
 
   helpers do
-    def start_ingest(date, signed_ids: [], archive_item: nil)
+    def start_ingest(date, signed_ids: [], link: nil)
       show = Show.find_by(date:)
       created = show.nil?
       show ||= Show.create_draft!(date)
@@ -198,7 +209,7 @@ class ApiV2::Admin::Staging < ApiV2::Admin::Base
       if show.staging?
         error!({ message: "Show #{show.date} is already staged; discard that import before starting another" }, 422)
       end
-      enqueue_job("ingest", Admin::IngestStagingJob, show:, args: [ signed_ids, archive_item, created ])
+      enqueue_job("ingest", Admin::IngestStagingJob, show:, args: [ signed_ids, link, created ])
         .merge(date: show.date.iso8601)
     end
 

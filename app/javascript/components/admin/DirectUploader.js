@@ -6,7 +6,7 @@ export const isMp3 = (file) =>
   file.name.toLowerCase().endsWith(".mp3") || file.type === "audio/mpeg";
 
 const STAGING_EXTENSIONS = [
-  "flac", "shn", "wav", "aiff", "mp3", "zip", "rar", "7z", "tar", "tgz", "txt",
+  "flac", "shn", "wav", "aiff", "mp3", "zip", "rar", "7z", "tar", "tgz", "txt", "ffp", "md5", "st5",
 ];
 
 export const isStagingSource = (file) => {

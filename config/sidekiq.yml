@@ -29,6 +29,10 @@
       cron: "0 4 * * 1 America/Los_Angeles" # Weekly on Monday at 4 AM Pacific Time
       class: JamchartsJob
 
+    admin_lost_jobs:
+      every: "1m"
+      class: Admin::LostJobsJob
+
     traffic_flush:
       every: "1m"
       class: TrafficFlushJob

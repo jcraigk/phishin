@@ -80,6 +80,7 @@ module ApiV2::Helpers::AdminHelper
     {
       source_url: show.staging_source_url,
       commit_job_id: active_job_id(show, "commit_staging"),
+      missing_tracks: missing_tracks(show),
       total_s: sources.map(&:end_s).max.to_f,
       peaks_url: File.exist?(dir.peaks) ? "/api/v2/admin/shows/#{show.date}/staging/peaks" : nil,
       peaks_rate: Admin::StagingPeaks::RATE,
@@ -96,6 +97,10 @@ module ApiV2::Helpers::AdminHelper
       end,
       tracks: staged_tracks_payload(show)
     }
+  end
+
+  def missing_tracks(show)
+    AdminJob.where(show:, kind: "ingest", status: "done").order(:id).last&.payload.to_h["missing"] || []
   end
 
   def staging_preview_url(show, dir)

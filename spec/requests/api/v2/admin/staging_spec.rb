@@ -33,6 +33,20 @@ RSpec.describe "API v2 Admin Staging" do
       expect(staging["tracks"].map { it["title"] }).to eq(%w[A B])
       expect(staging["tracks"].first).to include("start_s" => 0.0, "end_s" => 60.0, "fade_in_s" => 0.0)
     end
+
+    it "lists tracks missing from the latest finished import" do
+      stage!
+      create(:admin_job, kind: "ingest", show:, status: "done", payload: { "missing" => [ "old.flac" ] })
+      create(:admin_job, kind: "ingest", show:, status: "done", payload: { "missing" => [ "t15.flac" ] })
+      get base, headers: admin_headers
+      expect(body["staging"]["missing_tracks"]).to eq([ "t15.flac" ])
+    end
+
+    it "lists no missing tracks for an import that recorded none" do
+      stage!
+      get base, headers: admin_headers
+      expect(body["staging"]["missing_tracks"]).to eq([])
+    end
   end
 
   describe "PATCH track" do
@@ -366,14 +380,14 @@ RSpec.describe "API v2 Admin Staging" do
     end
   end
 
-  describe "POST archive_import" do
-    let(:item) { instance_double(Admin::ArchiveItem, date: Date.new(2025, 8, 1), identifier: "ph2025-08-01") }
+  describe "POST link_import" do
+    let(:item) { instance_double(Admin::ArchiveItem, date: Date.new(2025, 8, 1), identifier: "ph2025-08-01", choices: []) }
 
     before { allow(Admin::ArchiveItem).to receive(:new).and_return(item) }
 
-    def import!
-      post "/api/v2/admin/shows/archive_import", params: { url: "https://archive.org/details/ph2025-08-01" },
-                                                  headers: admin_headers
+    def import!(**extra)
+      post "/api/v2/admin/shows/link_import", params: { url: "https://archive.org/details/ph2025-08-01", **extra },
+                                               headers: admin_headers
     end
 
     it "starts an ingest on a published show whose tracks are all missing audio" do
@@ -381,6 +395,55 @@ RSpec.describe "API v2 Admin Staging" do
       create(:track, show:, position: 1, audio_status: "missing")
       expect { import! }.to change(Admin::IngestStagingJob.jobs, :size).by(1)
       expect(response).to have_http_status(:created)
+    end
+
+    it "uses a typed date over the item's own" do
+      import!(date: "2025-08-02")
+      expect(body["date"]).to eq("2025-08-02")
+    end
+
+    it "asks for a date when it cannot find one" do
+      allow(item).to receive(:date).and_return(nil)
+      import!
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(body["message"]).to eq("Could not find a show date. Enter it and try again.")
+    end
+
+    context "when a Drive link holds several versions" do
+      let(:link) { "https://drive.google.com/drive/folders/abc" }
+      let(:choices) { [ { name: "mk21", files: 22, bytes: 5, url: "u1", date: nil }, { name: "mk22", files: 22, bytes: 9, url: "u2", date: nil } ] }
+
+      before do
+        allow(Admin::DriveFolder).to receive(:new).and_return(instance_double(Admin::DriveFolder, date: Date.new(2025, 8, 1), choices:))
+      end
+
+      it "asks which one instead of importing" do
+        expect { import!(url: link) }.not_to change(Admin::IngestStagingJob.jobs, :size)
+        expect(response).to have_http_status(:ok)
+        expect(body["choices"].pluck("name", "url")).to eq([ %w[mk21 u1], %w[mk22 u2] ])
+      end
+
+      it "imports everything when told to" do
+        expect { import!(url: link, whole: true) }.to change(Admin::IngestStagingJob.jobs, :size).by(1)
+      end
+    end
+
+    it "asks for a date when a Drive folder's notes and file names disagree" do
+      folder = instance_double(Admin::DriveFolder, choices: [])
+      allow(Admin::DriveFolder).to receive(:new).and_return(folder)
+      allow(folder).to receive(:date).and_raise(Admin::UploadDateSniffer::ConflictError, "they disagree")
+      import!(url: "https://drive.google.com/drive/folders/abc")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(body["message"]).to eq("they disagree")
+    end
+
+    it "422s with the reason when Google Drive refuses" do
+      folder = instance_double(Admin::DriveFolder)
+      allow(folder).to receive(:choices).and_raise(Admin::DriveFolder::Error, "This Drive folder isn't public.")
+      allow(Admin::DriveFolder).to receive(:new).and_return(folder)
+      import!(url: "https://drive.google.com/drive/folders/abc")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(body["message"]).to eq("This Drive folder isn't public.")
     end
 
     it "422s without touching staging when the show is already staged" do
@@ -404,6 +467,32 @@ RSpec.describe "API v2 Admin Staging" do
       import!
       expect(response).to have_http_status(:unprocessable_content)
       expect(body["message"]).to include("already has tracks")
+    end
+  end
+
+  describe "POST upload_import" do
+    def import!(**extra)
+      blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("x"), filename: "t01.flac", content_type: "audio/flac")
+      post "/api/v2/admin/shows/upload_import", params: { signed_ids: [ blob.signed_id ], **extra }, headers: admin_headers
+    end
+
+    it "uses a typed date when the files carry none" do
+      import!(date: "2025-08-02")
+      expect(response).to have_http_status(:created)
+      expect(body["date"]).to eq("2025-08-02")
+    end
+
+    it "asks for a date when the notes and file names disagree" do
+      allow(Admin::UploadDateSniffer).to receive(:call).and_raise(Admin::UploadDateSniffer::ConflictError, "they disagree")
+      import!
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(body["message"]).to eq("they disagree")
+    end
+
+    it "asks for a date when there is none" do
+      import!
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(body["message"]).to eq("Could not find a show date. Enter it and try again.")
     end
   end
 end

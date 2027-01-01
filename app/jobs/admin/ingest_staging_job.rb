@@ -6,13 +6,13 @@ class Admin::IngestStagingJob
   class Error < StandardError; end
   class NoAudioError < Error; end
 
-  def perform(show_id, admin_job_id, signed_ids, archive_item, discard_show_on_failure = false)
+  def perform(show_id, admin_job_id, signed_ids, link, discard_show_on_failure = false)
     @show = Show.find(show_id)
     @admin_job = AdminJob.find(admin_job_id)
     @dir = Admin::StagingDir.new(@show)
 
     begin
-      run_ingest(signed_ids, archive_item)
+      run_ingest(signed_ids, link)
     rescue AdminJob::Cancelled
       discard_import(discard_show_on_failure)
     rescue StandardError
@@ -23,14 +23,14 @@ class Admin::IngestStagingJob
 
   private
 
-  def run_ingest(signed_ids, archive_item)
+  def run_ingest(signed_ids, link)
     @admin_job.run! do
       raise Error, "Show #{@show.date} already has tracks" if @show.tracks.exists? && !@show.setlist_only?
       @show.discard_staging!
       @dir.reset!
 
       intake = Admin::UploadIntake.new(@dir.incoming)
-      notes = archive_item.present? ? fetch_archive(archive_item) : receive_uploads(intake, signed_ids)
+      notes = link.present? ? fetch_link(intake, link) : receive_uploads(intake, signed_ids)
       files = intake.audio_files
       raise NoAudioError, "no audio files found in the upload" if files.empty?
 
@@ -38,7 +38,9 @@ class Admin::IngestStagingJob
       build_timeline(sources)
       build_peaks
       render_preview
-      create_tracks(sources, notes.presence || @show.taper_notes)
+      tags = sources.map { Admin::AudioProbe.tags(@dir.source_path(it)) }
+      create_tracks(sources, notes.presence || @show.taper_notes, tags)
+      record_missing(sources, intake.fingerprint_lists, tags)
       Admin::ShowMatchAssigner.call(@show)
       @show.update!(taper_notes: notes) if notes.present? && @show.taper_notes.blank?
       @admin_job.update!(message: "Staged #{sources.size} files")
@@ -63,17 +65,18 @@ class Admin::IngestStagingJob
     @admin_job.progress!(pct, message)
   end
 
-  def fetch_archive(identifier)
-    @admin_job.payload["headline"] = identifier
-    @admin_job.save!
+  def fetch_link(intake, link)
     progress(5, "Fetching file list")
-    item = Admin::ArchiveItem.new(identifier)
+    item = Admin::ImportLink.for(link)
+    @admin_job.payload["headline"] = item.headline
+    @admin_job.save!
     item.download_to(@dir.incoming) do |name, index, total|
       pct = 5 + (index.to_f / total * 55).round
       progress(pct, "Downloading #{index + 1} of #{total} · #{File.basename(name)}")
     end
-    @show.update!(staging_source_url: item.details_url)
-    item.description
+    intake.unpack_all { |name| progress(60, "Unpacking #{name}") }
+    @show.update!(staging_source_url: item.source_url)
+    item.description.presence || intake.notes_text
   end
 
   def receive_uploads(intake, signed_ids)
@@ -117,9 +120,14 @@ class Admin::IngestStagingJob
     Admin::StagingPreview.generate(@dir.timeline, @dir.preview)
   end
 
-  def create_tracks(sources, notes)
+  def record_missing(sources, lists, tags)
+    missing = Admin::MissingTracks.call(filenames: sources.map(&:filename), lists:, tags:)
+    @admin_job.update!(payload: @admin_job.payload.merge("missing" => missing))
+  end
+
+  def create_tracks(sources, notes, tags)
     progress(92, "Matching titles")
-    guesses = Admin::StagingTitler.call(show: @show, sources:, notes:)
+    guesses = Admin::StagingTitler.call(show: @show, sources:, notes:, tags:)
     sources.zip(guesses).each do |source, guess|
       @show.staged_tracks.create!(
         position: source.position, start_s: source.offset_s, end_s: source.end_s,
