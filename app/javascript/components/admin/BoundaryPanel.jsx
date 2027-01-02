@@ -7,6 +7,7 @@ import {
   faPlay,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
+import NumberInput from "./NumberInput";
 import Spinner from "./Spinner";
 import { EditorContext } from "./AdminShowEditor";
 import useJobRunner from "./useJobRunner";
@@ -209,14 +210,12 @@ const BoundaryPanel = ({ track, next, onClose }) => {
         <label className="admin-audio-field">
           <span>Shift seconds</span>
           <span className="admin-fade-controls">
-            <input
-              type="number"
-              step="0.1"
+            <NumberInput
               min={low}
               max={high}
               value={deltaS}
               disabled={busy}
-              onChange={(e) => changeDelta(Number(e.target.value))}
+              onChange={changeDelta}
             />
             <button
               type="button"

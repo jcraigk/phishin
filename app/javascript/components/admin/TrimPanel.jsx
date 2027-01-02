@@ -7,6 +7,7 @@ import {
   faPlay,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
+import NumberInput from "./NumberInput";
 import Spinner from "./Spinner";
 import { EditorContext } from "./AdminShowEditor";
 import WaveformScrubber from "./WaveformScrubber";
@@ -258,13 +259,11 @@ const TrimPanel = ({ track, onClose }) => {
   const numberField = (label, value, setter, side, extra = {}) => (
     <label className="admin-audio-field is-narrow">
       <span>{label}</span>
-      <input
-        type="number"
-        step="0.1"
+      <NumberInput
         min="0"
         value={value}
         disabled={busy}
-        onChange={(e) => setValue(setter, side)(Number(e.target.value))}
+        onChange={setValue(setter, side)}
         {...extra}
       />
     </label>

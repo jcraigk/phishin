@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowDownLong, faArrowUpLong, faClockRotateLeft, faLocationCrosshairs, faPlay, faScissors, faTrashCan } from "@fortawesome/free-solid-svg-icons";
+import NumberInput from "./NumberInput";
 import SongPicker from "./SongPicker";
 import { round1 } from "./stagingMath";
 
@@ -36,20 +37,17 @@ const StagedTrackRow = ({
 
   const inside = playhead != null && playhead >= track.start_s && playhead <= track.end_s;
 
-  const commitField = (key) => {
-    if (fields[key] !== track[key]) onPatch(track, { [key]: fields[key] });
+  const commitField = (key, value) => {
+    setFields((prev) => ({ ...prev, [key]: value }));
+    if (value !== track[key]) onPatch(track, { [key]: value });
   };
 
   const numberField = (label, key, extra = {}, after = null) => {
     const input = (
-      <input
-        type="number"
-        step="0.1"
+      <NumberInput
         min="0"
         value={fields[key]}
-        onChange={(e) => setFields((prev) => ({ ...prev, [key]: Number(e.target.value) }))}
-        onBlur={() => commitField(key)}
-        onKeyDown={(e) => { if (e.key === "Enter") commitField(key); }}
+        onCommit={(value) => commitField(key, value)}
         {...extra}
       />
     );
@@ -116,15 +114,11 @@ const StagedTrackRow = ({
           {label}
         </span>
         <span className="admin-fade-controls">
-          <input
-            type="number"
-            step="0.1"
+          <NumberInput
             min="0"
             value={on ? fields[key] : defaultValue}
             disabled={!on}
-            onChange={(e) => setFields((prev) => ({ ...prev, [key]: Number(e.target.value) }))}
-            onBlur={() => commitField(key)}
-            onKeyDown={(e) => { if (e.key === "Enter") commitField(key); }}
+            onCommit={(value) => commitField(key, value)}
           />
           {key === "fade_out_s" && hereButton("Start the fade out at the playhead", fadeHereValid, fadeHere, fadeHereProblem)}
           <button
@@ -208,14 +202,14 @@ const StagedTrackRow = ({
           {next && endKind === "seam" && (
             <div className="admin-staging-boundary">
               <span>Seam</span>
-              <input
-                type="number"
-                step="0.1"
+              <NumberInput
                 className="admin-seam-input"
                 value={boundary}
                 disabled={busy}
-                onChange={(e) => setBoundary(Number(e.target.value))}
-                onBlur={() => { if (Math.abs(boundary - track.end_s) > 0.001) onBoundary(track, boundary); }}
+                onCommit={(value) => {
+                  setBoundary(value);
+                  if (Math.abs(value - track.end_s) > 0.001) onBoundary(track, value);
+                }}
               />
               {hereButton("Move the seam to the playhead", endHereValid, endHere)}
               <button
