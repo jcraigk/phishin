@@ -540,6 +540,7 @@ const StagingEditor = () => {
             transport={selectedIndex === index ? transport : null}
             busy={busy || jobBusy}
             loading={loading}
+            totalS={staging.total_s}
           />
           )),
         ])}

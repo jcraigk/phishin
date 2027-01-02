@@ -12,7 +12,7 @@ const MIN_TRACK_S = 1;
 const StagedTrackRow = ({
   track, prev, next, startKind, endKind, selected, onSelect, onPlay, onPatch,
   onSplit, onCombine, onUncombine, onBoundary, onPlayFromSeam, onRemove, playhead, transport, busy,
-  moveUpTo, moveDownTo, onChangeSet, setName, loading,
+  moveUpTo, moveDownTo, onChangeSet, setName, loading, totalS,
 }) => {
   const [title, setTitle] = useState(track.title);
   const [boundary, setBoundary] = useState(track.end_s);
@@ -71,11 +71,20 @@ const StagedTrackRow = ({
   const startHere = () => (startKind === "seam" ? onBoundary(prev, here) : onPatch(track, { start_s: here }));
   const endHere = () => (endKind === "seam" ? onBoundary(track, here) : onPatch(track, { end_s: here }));
 
-  const hereButton = (label, valid, action) => (
+  const fadeLength = fields.fade_out_s > 0 ? fields.fade_out_s : DEFAULT_FADE_OUT;
+  const fadeEnd = here == null ? null : Math.round((here + fadeLength) * 1000) / 1000;
+  const fadeFits = fadeEnd != null && fadeEnd <= (next ? next.start_s : totalS);
+  const fadeHereValid = fadeFits && here >= track.start_s + MIN_TRACK_S;
+  const fadeHere = () => onPatch(track, { end_s: fadeEnd, fade_out_s: fadeLength });
+  const fadeHereProblem = here != null && !fadeFits
+    ? `Less than ${fadeLength}s of audio is left after the playhead`
+    : null;
+
+  const hereButton = (label, valid, action, problem = null) => (
     <button
       type="button"
       className="admin-trim-play"
-      title={here == null ? label : `${label} (${here}s)`}
+      title={problem || (here == null ? label : `${label} (${here}s)`)}
       aria-label={label}
       disabled={busy || !valid}
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); action(); }}
@@ -117,6 +126,7 @@ const StagedTrackRow = ({
             onBlur={() => commitField(key)}
             onKeyDown={(e) => { if (e.key === "Enter") commitField(key); }}
           />
+          {key === "fade_out_s" && hereButton("Start the fade out at the playhead", fadeHereValid, fadeHere, fadeHereProblem)}
           <button
             type="button"
             className="admin-trim-play"
