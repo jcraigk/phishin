@@ -12,8 +12,8 @@ import { loudnessSummary } from "./loudnessSummary";
 
 const PUBLISH_STEPS =
   "Publishing computes song performance gaps, applies debut and bustout tags, syncs lore, " +
-  "discards leftover staged audio, posts an announcement, and makes the show " +
-  "public. There is no unpublish.";
+  "discards leftover staged audio, posts an announcement, makes the show " +
+  "public, and notifies Relisten. There is no unpublish.";
 
 const PublishPanel = () => {
   const { show, reload, gapsStale, setError } = useContext(EditorContext);
@@ -72,10 +72,11 @@ const PublishPanel = () => {
     setModal("running");
     publish.run(
       () => adminPost(`/shows/${show.date}/publish`),
-      async () => {
+      async (job) => {
         await reload();
         await loadReadiness();
         setModal(null);
+        if (job.payload?.relisten_failed) setError(job.message);
       }
     );
   };

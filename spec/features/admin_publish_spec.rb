@@ -18,4 +18,14 @@ RSpec.describe "Admin publish", :js do
   it "does not ask for the date to be typed" do
     expect(page).to have_no_css("#admin-publish-confirm")
   end
+
+  it "says so in the editor when Relisten could not be notified" do
+    message = "Published, but Relisten was not notified: HTTP 503"
+    allow(Admin::PublishShowJob).to receive(:perform_async) do |show_id, job_id|
+      Show.find(show_id).update!(published: true)
+      AdminJob.find(job_id).update!(status: "done", message:, payload: { "relisten_failed" => true })
+    end
+    within(".admin-modal-actions") { click_on "Publish" }
+    expect(page).to have_css(".admin-error", text: message)
+  end
 end

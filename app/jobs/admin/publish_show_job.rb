@@ -16,6 +16,7 @@ class Admin::PublishShowJob
       step(admin_job, 85, "Creating announcement") { Announcement.announce_show!(show) }
       step(admin_job, 95, "Publishing") { show.update!(published: true) }
       step(admin_job, 99, "Clearing cache") { Rails.cache.clear }
+      notify_relisten(admin_job) if RelistenNotifier.configured?
     end
   end
 
@@ -24,6 +25,14 @@ class Admin::PublishShowJob
   def step(admin_job, progress, message)
     admin_job.progress!(progress, message)
     yield
+  end
+
+  def notify_relisten(admin_job)
+    step(admin_job, 99, "Notifying Relisten") { RelistenNotifier.call }
+    admin_job.update!(message: "Published and notified Relisten")
+  rescue RelistenNotifier::Error => e
+    admin_job.payload["relisten_failed"] = true
+    admin_job.update!(message: "Published, but Relisten was not notified: #{e.message}")
   end
 
   def ensure_ready!(show)

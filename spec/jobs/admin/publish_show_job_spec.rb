@@ -32,6 +32,7 @@ RSpec.describe Admin::PublishShowJob do
     allow(TeaseSyncService).to receive(:new).and_return(instance_double(TeaseSyncService, call: nil))
     allow(TeaseChartSyncService).to receive(:new).and_return(instance_double(TeaseChartSyncService, call: nil))
     allow(Rails.cache).to receive(:clear)
+    allow(RelistenNotifier).to receive_messages(configured?: false, call: nil)
     ready_show
   end
 
@@ -91,6 +92,43 @@ RSpec.describe Admin::PublishShowJob do
     it "clears the Rails cache" do
       described_class.new.perform(show.id, admin_job.id)
       expect(Rails.cache).to have_received(:clear)
+    end
+  end
+
+  describe "notifying Relisten" do
+    before { allow(RelistenNotifier).to receive(:configured?).and_return(true) }
+
+    it "notifies once the show is public and the cache is clear" do
+      allow(RelistenNotifier).to receive(:call) do
+        expect(show.reload.published).to be(true)
+        expect(Rails.cache).to have_received(:clear)
+      end
+      described_class.new.perform(show.id, admin_job.id)
+      expect(RelistenNotifier).to have_received(:call).once
+      expect(admin_job.reload.message).to eq("Published and notified Relisten")
+    end
+
+    it "still publishes when Relisten fails, and says so" do
+      allow(RelistenNotifier).to receive(:call).and_raise(RelistenNotifier::Error, "HTTP 503")
+      described_class.new.perform(show.id, admin_job.id)
+      expect(show.reload.published).to be(true)
+      expect(admin_job.reload).to have_attributes(
+        status: "done",
+        message: "Published, but Relisten was not notified: HTTP 503",
+        payload: include("relisten_failed" => true)
+      )
+    end
+
+    it "does not notify when the show is not ready" do
+      show.tracks.first.mp3_audio.detach
+      expect { described_class.new.perform(show.id, admin_job.id) }.to raise_error(Admin::PublishShowJob::NotReadyError)
+      expect(RelistenNotifier).not_to have_received(:call)
+    end
+
+    it "skips the call when no key is set" do
+      allow(RelistenNotifier).to receive(:configured?).and_return(false)
+      described_class.new.perform(show.id, admin_job.id)
+      expect(RelistenNotifier).not_to have_received(:call)
     end
   end
 
