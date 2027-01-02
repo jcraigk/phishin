@@ -131,11 +131,17 @@ class ApiV2::Years < ApiV2::Base
     end
 
     def get_cover_art_urls(period, cover_art_shows)
-      cover_art_date_string = COVER_ART[period]
-      return nil unless cover_art_date_string
+      chosen = cover_art_shows[COVER_ART[period]&.to_date]
+      (chosen || first_show_with_art(period))&.cover_art_urls
+    end
 
-      cover_art_date = Date.parse(cover_art_date_string)
-      cover_art_shows[cover_art_date]&.cover_art_urls
+    def first_show_with_art(period)
+      Show.published
+          .between_years(*period.split("-").minmax)
+          .joins(:cover_art_attachment)
+          .includes(ApiV2::Preloads::COVER_ART)
+          .order(:date)
+          .first
     end
   end
 end

@@ -43,5 +43,36 @@ RSpec.describe "API v2 Years" do
 
       expect(json.map { |period| period["period"] }).to contain_exactly("1983-1987", "2003")
     end
+
+    context "when a year has no chosen cover show" do
+      let!(:unpublished) { create(:show, date: "2003-01-01", published: false) }
+      let!(:later) { create(:show, date: "2003-12-02") }
+      let!(:latest) { create(:show, date: "2003-12-03") }
+
+      def attach_art(show)
+        show.cover_art.attach(io: Rails.public_path.join("placeholders/cover-art-small.jpg").open, filename: "art.jpg", content_type: "image/jpeg")
+      end
+
+      def cover_for(period)
+        get_api "/years"
+        JSON.parse(response.body).find { it["period"] == period }["cover_art_urls"]
+      end
+
+      it "uses its first published show that has art" do
+        [ unpublished, later, latest ].each { attach_art(it) }
+        expect(cover_for("2003")).to eq(later.reload.cover_art_urls.stringify_keys)
+      end
+
+      it "has no cover when none of its shows have art" do
+        expect(cover_for("2003")).to be_nil
+      end
+
+      it "prefers the chosen show" do
+        chosen = create(:show, date: ApiV2::Years::COVER_ART["2003"])
+        earlier = create(:show, date: "2003-02-14")
+        [ chosen, earlier ].each { attach_art(it) }
+        expect(cover_for("2003")).to eq(chosen.reload.cover_art_urls.stringify_keys)
+      end
+    end
   end
 end
