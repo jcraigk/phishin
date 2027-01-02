@@ -102,9 +102,12 @@ const TrackTagRow = ({ track, trackTag, onSaved, onError }) => {
 const AddTrackTag = ({ track, tags, onSaved, onError }) => {
   const [tagId, setTagId] = useState("");
   const [notes, setNotes] = useState("");
+  const [transcript, setTranscript] = useState("");
   const [startsAt, setStartsAt] = useState(null);
   const [endsAt, setEndsAt] = useState(null);
   const [busy, setBusy] = useState(false);
+
+  const takesTranscript = tags.find((tag) => tag.id === Number(tagId))?.name === "Banter";
 
   const add = async () => {
     if (tagId === "") return;
@@ -117,10 +120,12 @@ const AddTrackTag = ({ track, tags, onSaved, onError }) => {
           notes,
           starts_at_second: startsAt,
           ends_at_second: endsAt,
+          ...(takesTranscript && { transcript }),
         })
       );
       setTagId("");
       setNotes("");
+      setTranscript("");
       setStartsAt(null);
       setEndsAt(null);
     } catch (e) {
@@ -165,6 +170,16 @@ const AddTrackTag = ({ track, tags, onSaved, onError }) => {
         disabled={busy}
         onCommit={setEndsAt}
       />
+      {takesTranscript && (
+        <textarea
+          className="admin-tag-transcript"
+          rows={2}
+          placeholder="Transcript"
+          value={transcript}
+          disabled={busy}
+          onChange={(e) => setTranscript(e.target.value)}
+        />
+      )}
       <button type="button" disabled={busy || tagId === ""} onClick={add}>
         Add
       </button>
